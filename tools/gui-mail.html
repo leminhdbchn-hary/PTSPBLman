@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gửi mail hàng loạt</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#f7f5f2;--card:#fff;--text:#222;--muted:#6b6560;--line:#e3ded8;--accent:#1f5fbf;--accent-text:#fff;--ok:#1e7a3c;--warn:#a35a00;--chip:#eef3fb}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181a;--card:#222326;--text:#ece9e4;--muted:#a09a93;--line:#3a3b3f;--accent:#6ea2ff;--accent-text:#0d1420;--ok:#5cc27e;--warn:#e0a050;--chip:#26324a}}
+:root[data-theme="dark"]{--bg:#17181a;--card:#222326;--text:#ece9e4;--muted:#a09a93;--line:#3a3b3f;--accent:#6ea2ff;--accent-text:#0d1420;--ok:#5cc27e;--warn:#e0a050;--chip:#26324a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 10px}
+h2 span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-text);font-size:13px;margin-right:8px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+textarea{min-height:220px;resize:vertical}
+button,.btn{display:inline-block;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;cursor:pointer;text-decoration:none}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;cursor:pointer}
+.muted{color:var(--muted);font-size:13px}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.warn{color:var(--warn)}
+.ok{color:var(--ok)}
+.preview{border:1px dashed var(--line);border-radius:8px;padding:14px;background:var(--bg);margin-top:10px;overflow-wrap:anywhere}
+.preview .meta{font-size:13px;color:var(--muted);margin-bottom:8px}
+.tablewrap{overflow-x:auto;margin-top:10px;max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card)}
+tr.done td{color:var(--muted)}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;cursor:pointer}
+.drop.over{border-color:var(--accent)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.hidden{display:none}
+ol{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Gửi mail hàng loạt</h1>
+  <p class="sub">Tải danh sách Excel lên, soạn một mẫu, mỗi người nhận một mail riêng. Dữ liệu chỉ nằm trên máy bạn, không gửi lên đâu cả.</p>
+
+  <section>
+    <h2><span>1</span>Tải danh sách</h2>
+    <div class="drop" id="drop">Bấm để chọn hoặc kéo thả file <b>.xlsx / .xls / .csv</b> vào đây<br><span class="muted">Dòng đầu tiên là tên cột, ví dụ: Email · HoTen · ChiNhanh · DoanRieng</span></div>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv" class="hidden">
+    <div class="row" style="margin-top:10px">
+      <button id="sample">Tải file Excel mẫu</button>
+      <span id="fileInfo" class="muted"></span>
+    </div>
+    <div id="sheetPick" class="hidden"><label>Chọn sheet</label><select id="sheet"></select></div>
+    <div id="emailPick" class="hidden"><label>Cột chứa địa chỉ email</label><select id="emailCol"></select></div>
+  </section>
+
+  <section>
+    <h2><span>2</span>Soạn mẫu mail</h2>
+    <p class="muted" style="margin:0">Bấm vào tên cột để chèn. Khi gửi, <b>{{TenCot}}</b> được thay bằng dữ liệu của từng người.</p>
+    <div class="chips" id="chips"><span class="muted">Chưa có cột nào, hãy tải danh sách ở bước 1.</span></div>
+    <label for="cc">CC (không bắt buộc)</label>
+    <input type="text" id="cc" placeholder="vd: truongphong@congty.vn">
+    <label for="subject">Tiêu đề</label>
+    <input type="text" id="subject" value="Thông báo gửi CN {{ChiNhanh}}">
+    <label for="body">Nội dung</label>
+    <textarea id="body">Kính gửi Anh/Chị {{HoTen}},
+
+{{DoanRieng}}
+
+Trân trọng.</textarea>
+    <p class="note">Mẹo: phần khác nhau theo chi nhánh thì viết sẵn vào một cột Excel (vd. <b>DoanRieng</b>) rồi chèn {{DoanRieng}} vào mẫu.</p>
+  </section>
+
+  <section>
+    <h2><span>3</span>Xem trước</h2>
+    <div class="row">
+      <button id="prev">‹ Trước</button>
+      <span id="pos" class="muted">0 / 0</span>
+      <button id="next">Sau ›</button>
+      <span id="issues" class="muted"></span>
+    </div>
+    <div class="preview" id="preview"><span class="muted">Chưa có dữ liệu.</span></div>
+  </section>
+
+  <section>
+    <h2><span>4</span>Gửi qua Outlook</h2>
+    <div class="tabs">
+      <button data-tab="t1" class="active">Cách A: Tự động (Word)</button>
+      <button data-tab="t2">Cách B: Từng mail (.eml)</button>
+      <button data-tab="t3">Cách C: Từng người (link)</button>
+    </div>
+
+    <div id="t1">
+      <p style="margin-top:0"><b>Gửi tự động cả 300 mail trong một lần.</b> Trang này đã ghép xong nội dung, Word chỉ cần chèn một ô.</p>
+      <button class="primary" id="exportMerged">Tải Excel đã ghép nội dung</button>
+      <ol class="note">
+        <li>Mở Word, chọn <b>Mailings → Start Mail Merge → E-mail Messages</b>.</li>
+        <li>Chọn <b>Select Recipients → Use an Existing List</b>, rồi chọn file vừa tải.</li>
+        <li>Chọn <b>Insert Merge Field → NoiDung</b>. Trang Word chỉ cần đúng một ô này.</li>
+        <li>Chọn <b>Finish &amp; Merge → Send E-mail Messages</b>. Ô To chọn <b>Email</b>, tiêu đề gõ chung rồi bấm OK.</li>
+      </ol>
+      <p class="note">Word Mail Merge chỉ cho một tiêu đề chung cho tất cả. Nếu tiêu đề cần khác theo chi nhánh, dùng Cách B. Cần Outlook bản cài trên Windows.</p>
+    </div>
+
+    <div id="t2" class="hidden">
+      <p style="margin-top:0"><b>Mỗi người một file mail, tiêu đề và nội dung riêng.</b> Nháy đúp file sẽ mở sẵn trong Outlook, chỉ việc bấm Gửi.</p>
+      <button class="primary" id="exportEml">Tải tất cả (.zip)</button>
+      <p class="note">Hợp khi gửi theo từng đợt nhỏ hoặc muốn xem lại từng mail trước khi gửi. Với 300 mail thì Cách A nhanh hơn.</p>
+    </div>
+
+    <div id="t3" class="hidden">
+      <p style="margin-top:0">Bấm <b>Mở</b> ở từng dòng để mở mail trong Outlook. Dòng đã mở sẽ được đánh dấu.</p>
+      <p class="note warn">Chỉ hợp với mail ngắn, chữ thường. Nội dung quá khoảng 1.800 ký tự có thể bị cắt.</p>
+    </div>
+
+    <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+let wb = null, rows = [], cols = [], idx = 0, opened = new Set();
+
+const drop = $('#drop'), fileInp = $('#file');
+drop.onclick = () => fileInp.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
+fileInp.onchange = () => fileInp.files[0] && readFile(fileInp.files[0]);
+
+function readFile(f) {
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+    } catch (err) { $('#fileInfo').innerHTML = '<span class="warn">Không đọc được file này.</span>'; return; }
+    const sel = $('#sheet'); sel.innerHTML = '';
+    wb.SheetNames.forEach(n => sel.add(new Option(n, n)));
+    $('#sheetPick').classList.toggle('hidden', wb.SheetNames.length < 2);
+    $('#fileInfo').textContent = f.name;
+    loadSheet(wb.SheetNames[0]);
+  };
+  r.readAsArrayBuffer(f);
+}
+$('#sheet').onchange = e => loadSheet(e.target.value);
+
+function loadSheet(name) {
+  const data = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '', raw: false });
+  rows = data.filter(r => Object.values(r).some(v => String(v).trim() !== ''));
+  cols = rows.length ? Object.keys(rows[0]) : [];
+  idx = 0; opened.clear();
+  const ec = $('#emailCol'); ec.innerHTML = '';
+  cols.forEach(c => ec.add(new Option(c, c)));
+  const guess = cols.find(c => /mail/i.test(c)) || cols.find(c => rows.some(r => /@/.test(r[c])));
+  if (guess) ec.value = guess;
+  $('#emailPick').classList.toggle('hidden', !cols.length);
+  $('#fileInfo').textContent += ` · ${rows.length} người · ${cols.length} cột`;
+  renderChips(); render();
+}
+
+function renderChips() {
+  const box = $('#chips'); box.innerHTML = '';
+  cols.forEach(c => {
+    const b = document.createElement('span'); b.className = 'chip'; b.textContent = c;
+    b.onclick = () => insertTag(c); box.appendChild(b);
+  });
+}
+let lastField = $('#body');
+['#subject', '#body', '#cc'].forEach(s => $(s).addEventListener('focus', e => lastField = e.target));
+function insertTag(c) {
+  const el = lastField, t = `{{${c}}}`, s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s;
+  el.value = el.value.slice(0, s) + t + el.value.slice(e);
+  el.focus(); el.selectionStart = el.selectionEnd = s + t.length; render();
+}
+
+function fill(tpl, r, missing) {
+  return tpl.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (m, k) => {
+    if (!(k in r)) { missing && missing.add(k); return m; }
+    return String(r[k]);
+  });
+}
+const emailOf = r => String(r[$('#emailCol').value] || '').trim();
+const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+function build(r) {
+  const miss = new Set();
+  return { to: emailOf(r), cc: fill($('#cc').value, r, miss).trim(), subject: fill($('#subject').value, r, miss), body: fill($('#body').value, r, miss), miss };
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const toHtml = s => esc(s).replace(/\n/g, '<br>');
+
+function render() {
+  const pv = $('#preview');
+  if (!rows.length) { pv.innerHTML = '<span class="muted">Chưa có dữ liệu.</span>'; $('#pos').textContent = '0 / 0'; renderTable(); return; }
+  idx = Math.max(0, Math.min(idx, rows.length - 1));
+  const m = build(rows[idx]);
+  $('#pos').textContent = `${idx + 1} / ${rows.length}`;
+  pv.innerHTML = `<div class="meta"><b>Đến:</b> ${esc(m.to) || '<span class="warn">(trống)</span>'}${m.cc ? ' · <b>CC:</b> ' + esc(m.cc) : ''}<br><b>Tiêu đề:</b> ${esc(m.subject)}</div><div>${toHtml(m.body)}</div>`;
+  const allMiss = new Set(); let bad = 0;
+  rows.forEach(r => { const b = build(r); b.miss.forEach(x => allMiss.add(x)); if (!validEmail(b.to)) bad++; });
+  const msgs = [];
+  if (allMiss.size) msgs.push(`<span class="warn">Không có cột: ${[...allMiss].map(esc).join(', ')}</span>`);
+  if (bad) msgs.push(`<span class="warn">${bad} dòng email không hợp lệ (sẽ bỏ qua)</span>`);
+  if (!msgs.length) msgs.push('<span class="ok">Mọi dòng đều ổn ✓</span>');
+  $('#issues').innerHTML = msgs.join(' · ');
+  renderTable();
+}
+$('#prev').onclick = () => { idx--; render(); };
+$('#next').onclick = () => { idx++; render(); };
+['#subject', '#body', '#cc', '#emailCol'].forEach(s => $(s).addEventListener('input', render));
+
+function renderTable() {
+  const th = $('#tbl thead'), tb = $('#tbl tbody');
+  if (!rows.length) { th.innerHTML = ''; tb.innerHTML = ''; return; }
+  th.innerHTML = '<tr><th>#</th><th>Email</th><th>Tiêu đề</th><th></th></tr>';
+  tb.innerHTML = '';
+  rows.forEach((r, i) => {
+    const m = build(r), tr = document.createElement('tr');
+    if (opened.has(i)) tr.className = 'done';
+    const ok = validEmail(m.to);
+    tr.innerHTML = `<td>${i + 1}</td><td>${ok ? esc(m.to) : '<span class="warn">' + (esc(m.to) || '(trống)') + '</span>'}</td><td>${esc(m.subject)}</td><td></td>`;
+    const td = tr.lastChild;
+    const v = document.createElement('button'); v.textContent = 'Xem'; v.onclick = () => { idx = i; render(); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    td.appendChild(v);
+    if (ok) {
+      const a = document.createElement('a'); a.className = 'btn'; a.style.marginLeft = '6px';
+      a.textContent = opened.has(i) ? 'Đã mở ✓' : 'Mở';
+      a.href = 'mailto:' + encodeURIComponent(m.to) + '?' + [m.cc && 'cc=' + encodeURIComponent(m.cc), 'subject=' + encodeURIComponent(m.subject), 'body=' + encodeURIComponent(m.body)].filter(Boolean).join('&');
+      a.onclick = () => { opened.add(i); setTimeout(renderTable, 50); };
+      td.appendChild(a);
+    }
+    tb.appendChild(tr);
+  });
+}
+
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const needRows = () => { if (!rows.length) { alert('Hãy tải danh sách ở bước 1 trước.'); return false; } return true; };
+
+$('#exportMerged').onclick = () => {
+  if (!needRows()) return;
+  const out = rows.map(r => build(r)).filter(m => validEmail(m.to)).map(m => ({ Email: m.to, CC: m.cc, TieuDe: m.subject, NoiDung: m.body }));
+  const ws = XLSX.utils.json_to_sheet(out); ws['!cols'] = [{ wch: 30 }, { wch: 25 }, { wch: 40 }, { wch: 80 }];
+  const nb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(nb, ws, 'GuiMail');
+  XLSX.writeFile(nb, 'danh-sach-da-ghep.xlsx');
+};
+
+function b64utf8(s) { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); }
+const hdr = s => '=?UTF-8?B?' + b64utf8(s) + '?=';
+function eml(m) {
+  const html = `<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${toHtml(m.body)}</body></html>`;
+  const lines = ['X-Unsent: 1', 'To: ' + m.to];
+  if (m.cc) lines.push('Cc: ' + m.cc);
+  lines.push('Subject: ' + hdr(m.subject), 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64utf8(html).replace(/.{76}/g, '$&\r\n'));
+  return lines.join('\r\n');
+}
+$('#exportEml').onclick = async () => {
+  if (!needRows()) return;
+  const zip = new JSZip(); let n = 0;
+  rows.forEach((r, i) => { const m = build(r); if (!validEmail(m.to)) return; n++; zip.file(`${String(i + 1).padStart(3, '0')}_${m.to.replace(/[^\w.@-]/g, '_')}.eml`, eml(m)); });
+  download(await zip.generateAsync({ type: 'blob' }), `mail-${n}-nguoi.zip`);
+};
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  ['t1', 't2', 't3'].forEach(t => $('#' + t).classList.toggle('hidden', t !== b.dataset.tab));
+});
+
+$('#sample').onclick = () => {
+  const s = [
+    { Email: 'nguyenvana@congty.vn', HoTen: 'Nguyễn Văn A', ChiNhanh: 'Hà Nội', DoanRieng: 'Đề nghị CN Hà Nội gửi báo cáo trước ngày 30/11.' },
+    { Email: 'tranthib@congty.vn', HoTen: 'Trần Thị B', ChiNhanh: 'Đà Nẵng', DoanRieng: 'CN Đà Nẵng vui lòng xác nhận số liệu quý III.' },
+    { Email: 'levanc@congty.vn', HoTen: 'Lê Văn C', ChiNhanh: 'TP.HCM', DoanRieng: 'CN TP.HCM chuẩn bị nội dung họp ngày 05/12.' }
+  ];
+  const ws = XLSX.utils.json_to_sheet(s); ws['!cols'] = [{ wch: 28 }, { wch: 18 }, { wch: 12 }, { wch: 60 }];
+  const nb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(nb, ws, 'DanhSach');
+  XLSX.writeFile(nb, 'mau-danh-sach.xlsx');
+};
+render();
+</script>
+</body>
+</html>
