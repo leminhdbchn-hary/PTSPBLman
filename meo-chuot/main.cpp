@@ -6,6 +6,7 @@
 #include "draw.h"
 #include <shellapi.h>
 #include <shellscalingapi.h>
+#include <dwmapi.h>
 
 static const wchar_t *APP = L"Mèo Chuột", *KEY = L"Software\\MeoChuot",
                      *RUNKEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -22,7 +23,7 @@ static bool paused = false;
 
 // ---- Cửa sổ trong suốt ----
 struct Surface {
-    HDC dc = 0; HBITMAP bmp = 0; HGDIOBJ old = 0; DWORD *px = 0; int w = 0, h = 0;
+    HDC dc = 0; HBITMAP bmp = 0; HGDIOBJ old = 0; DWORD *px = 0; int w = 0, h = 0, n = 2;
     std::vector<DWORD> hi;
     void size(int W, int H) {
         if (W == w && H == h) return;
@@ -33,20 +34,24 @@ struct Surface {
         dc = CreateCompatibleDC(0);
         bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&px, 0, 0);
         old = SelectObject(dc, bmp);
-        hi.resize(size_t(w) * h * 4);
+        n = w <= 100 ? 3 : 2;
+        hi.resize(size_t(w) * h * n * n);
     }
     void release() { if (dc) { SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); dc = 0; } }
-    // Vẽ gấp đôi rồi thu nhỏ cho nét mượt
+    // Vẽ to gấp 2-3 lần rồi thu nhỏ cho nét mượt
     template <class F> void paint(F f) {
         std::fill(hi.begin(), hi.end(), 0);
-        { Bitmap b(w * 2, h * 2, w * 8, PixelFormat32bppPARGB, (BYTE *)hi.data()); Graphics g(&b); f(g); g.Flush(FlushIntentionSync); }
-        for (int y = 0; y < h; y++) {
-            const DWORD *a = &hi[size_t(y) * 4 * w], *b = a + 2 * w;
-            for (int x = 0; x < w; x++, a += 2, b += 2) {
-                DWORD lo = (a[0] & 0xFF00FF) + (a[1] & 0xFF00FF) + (b[0] & 0xFF00FF) + (b[1] & 0xFF00FF);
-                DWORD hg = ((a[0] >> 8) & 0xFF00FF) + ((a[1] >> 8) & 0xFF00FF) + ((b[0] >> 8) & 0xFF00FF) + ((b[1] >> 8) & 0xFF00FF);
-                px[y * w + x] = ((lo >> 2) & 0xFF00FF) | (((hg >> 2) & 0xFF00FF) << 8);
+        { Bitmap b(w * n, h * n, w * n * 4, PixelFormat32bppPARGB, (BYTE *)hi.data()); Graphics g(&b); f(g, n); g.Flush(FlushIntentionSync); }
+        const DWORD mul = 65536 / (n * n) + 1;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            DWORD rb = 0, ag = 0;
+            for (int j = 0; j < n; j++) {
+                const DWORD *a = &hi[(size_t(y) * n + j) * w * n + x * n];
+                for (int i = 0; i < n; i++) { rb += a[i] & 0xFF00FF; ag += (a[i] >> 8) & 0xFF00FF; }
             }
+            if (!ag) { px[y * w + x] = 0; continue; }
+            auto avg = [&](DWORD v) { return (v * mul) >> 16; };
+            px[y * w + x] = avg(rb & 0xFFFF) | avg(ag & 0xFFFF) << 8 | avg(rb >> 16) << 16 | avg(ag >> 16) << 24;
         }
     }
     void show(HWND wnd, int x, int y) {
@@ -110,12 +115,11 @@ static void toggleAuto() {
 
 // ---- Chuyển động ----
 static CatState cat;
-static float catX, catY, scale_, ballAngle, turn;
-static bool faceLeft, wasDown, dragging, ready;
+static float catX, catY, velX, velY, swayV, scale_, ballAngle, turn, rollSpeed;
+static bool faceLeft, wasDown, dragging, ready, pendingHit;
 static POINT last, press;
-static double now_, tPrev, tActive, tWheel = -10, tHit = -10, tTop, tDraw;
-static bool pendingHit;
-static float rollSpeed;
+static double now_, tPrev, tActive, tWheel = -10, tHit = -10, tImpact = -10, tTop, tDraw;
+static const float HIT_LEN = .5f;
 
 static double clockNow() {
     static LARGE_INTEGER f; LARGE_INTEGER c;
@@ -126,13 +130,22 @@ static float scaleAt(POINT p) {
     UINT dx = 96, dy = 96; GetDpiForMonitor(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &dx, &dy);
     return SIZES[sizeIdx] * dx / 96;
 }
+// Lò xo tắt dần: có đà, không giật dù nhịp khung hình thay đổi
+static void spring(float &x, float &v, float target, float w, float dt) {
+    float d = x - target, q = (v + w * d) * dt, e = expf(-w * dt);
+    x = target + (d + q) * e; v = (v - w * q) * e;
+}
+static float ease(float rate, float dt) { return 1 - expf(-rate * dt); }
+static float clampf(float v, float a) { return std::max(-a, std::min(a, v)); }
+
 static void tick() {
     if (paused) return;
     POINT m; if (!GetCursorPos(&m)) return;            // màn hình khoá
     now_ = clockNow();
     float dt = float(std::min(0.05, now_ - tPrev)); tPrev = now_;
+    if (dt <= 0) return;
     float sc = scaleAt(m); bool redraw = sc != scale_; scale_ = sc;
-    if (!ready) { ready = true; last = m; catX = m.x - BALL_X * sc; catY = m.y + BALL_R * sc; tActive = now_; redraw = true; }
+    if (!ready) { ready = true; last = m; catX = m.x - BALL_X * sc * (faceLeft ? -1 : 1); catY = m.y + BALL_R * sc; velX = velY = 0; tActive = now_; redraw = true; }
 
     // Di chuột: bóng lăn theo, mèo quay mặt về hướng bóng chạy
     int dx = m.x - last.x, dy = m.y - last.y; last = m;
@@ -140,13 +153,16 @@ static void tick() {
     if (moved) {
         tActive = now_;
         ballAngle = fmodf(ballAngle + dx / (BALL_R * sc) * 180 / PI, 360);
-        turn = std::max(-60.f, std::min(60.f, turn + dx));
+        turn = clampf(turn + dx, 60);
         if (turn < -30) faceLeft = true; else if (turn > 30) faceLeft = false;
     }
+    float dir = faceLeft ? -1 : 1;
+    cat.face += (dir - cat.face) * ease(16, dt);
+
     // Bấm: đập bóng. Giữ và kéo: thôi đập, chạy theo bóng
     bool down = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000;
     if ((down && !wasDown) || pendingHit) {
-        if (now_ - tHit > .12) tHit = now_;
+        if (now_ - tHit > .12) { tHit = now_; tImpact = now_ + HIT_LEN * .48f; }
         press = m; dragging = false; tActive = now_; tWheel = -10;
     }
     pendingHit = false; wasDown = down;
@@ -154,39 +170,66 @@ static void tick() {
         tActive = now_;
         if (std::max(abs(m.x - press.x), abs(m.y - press.y)) > 6) dragging = true;
     } else dragging = false;
-    if (dragging) tHit = -10;
-    float h = float(now_ - tHit) / .46f;
+    if (dragging) { tHit = -10; if (tImpact > now_) tImpact = -10; }
+    float h = float(now_ - tHit) / HIT_LEN;
     cat.hit = h < 1 ? h : -1;
 
     // Mèo đuổi theo bóng
-    float tx = m.x + (faceLeft ? 1 : -1) * BALL_X * sc, ty = m.y + BALL_R * sc;
-    float k = 1 - expf(-dt * 9), mx = (tx - catX) * k, my = (ty - catY) * k;
-    catX += mx; catY += my;
-    float speed = dt > 0 ? hypotf(mx, my) / dt / sc : 0;
-    float want = speed < 12 ? 0 : std::min(1.f, .35f + speed / 350);
-    cat.run += (want - cat.run) * std::min(1.f, dt * 14);
-    if (cat.run < .02f) cat.run = 0;
-    cat.gait = fmodf(cat.gait + dt * (cat.run > 0 ? 8 + 14 * cat.run : 0), 2 * PI);
+    spring(catX, velX, m.x - dir * BALL_X * sc, 13, dt);
+    spring(catY, velY, m.y + BALL_R * sc, 13, dt);
+    float speed = hypotf(velX, velY) / sc, along = velX / sc * dir;
+    float want = speed < 14 ? 0 : std::min(1.f, .3f + speed / 380);
+    cat.run += (want - cat.run) * ease(want > cat.run ? 14 : 8, dt);
+    if (cat.run < .004f) cat.run = 0;
+    cat.gait = fmodf(cat.gait + dt * (cat.run > 0 ? 6 + 14 * cat.run : 0), 2 * PI);
+    // đuôi có quán tính, lắc thêm một nhịp khi dừng
+    for (int i = 0; i < 4; i++) { swayV += (150 * (clampf(along / 55, 11) - cat.sway) - 11 * swayV) * dt / 4; cat.sway += swayV * dt / 4; }
+    cat.lean += (clampf(velY / sc / 45, 9) - cat.lean) * ease(10, dt);
+    float bx = (m.x - catX) / sc * dir - 24, by = (m.y - catY) / sc + 46, bl = std::max(1.f, hypotf(bx, by));
+    cat.lookX += (bx / bl - cat.lookX) * ease(12, dt); cat.lookY += (by / bl - cat.lookY) * ease(12, dt);
+
+    // Lăn: thôi cuộn thì lăn nốt cho trọn vòng rồi mới đứng dậy
+    static float spin;
+    bool wheel = now_ - tWheel < .3;
+    if (wheel) { spin += (rollSpeed - spin) * ease(14, dt); cat.roll += spin * dt; }
+    else if (cat.roll) {
+        float goal = (spin >= 0 ? ceilf(cat.roll / 360 - .12f) : floorf(cat.roll / 360 + .12f)) * 360;
+        spring(cat.roll, spin, goal, 11, dt);
+        if (fabsf(cat.roll - goal) < .5f) cat.roll = spin = 0;
+    }
+    bool rolling = wheel || fabsf(remainderf(cat.roll, 360)) > 25;
 
     cat.t = fmodf(cat.t + dt, 3600); cat.coat = coat;
     double idle = now_ - tActive;
-    if (now_ - tWheel < .45) { cat.pose = ROLL; cat.roll = fmodf(cat.roll + rollSpeed * dt, 360); }
-    else if (cat.hit >= 0 || cat.run > .05f || idle < .5) { cat.pose = STAND; cat.roll = 0; }
-    else cat.pose = idle < 6 ? SIT : SLEEP;
+    Pose p = rolling ? ROLL : (cat.hit >= 0 || cat.run > .08f || idle < .6) ? STAND : idle < 6 ? SIT : SLEEP;
+    if (p != cat.pose) { cat.pose = p; cat.pop = 1; }
+    cat.pop *= expf(-12 * dt);
+    float k = ease(p == ROLL ? 20 : p == STAND ? 15 : p == SIT ? 9 : 4.5f, dt);
+    for (int i = 0; i < 4; i++) cat.w[i] += ((i == p) - cat.w[i]) * k;
 
-    // Đỡ tốn máy: ngồi vẽ 30 hình/giây, ngủ 12 hình/giây
-    double every = cat.pose == SLEEP ? .08 : cat.pose == SIT ? .033 : 0;
-    if (redraw || moved || now_ - tDraw >= every) {
+    // Chạy nhảy: tối đa ~70 hình/giây. Đã ngồi yên: 30, ngủ: 20, cho đỡ tốn máy
+    bool calm = (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
+    if (redraw || now_ - tDraw >= (!calm ? .0125 : p == SLEEP ? .05 : .03)) {
         tDraw = now_;
-        catS.size(int(CAT_W * sc + 1), int(CAT_H * sc + 1));
-        catS.paint([&](Graphics &g) { drawCat(g, cat, sc * 2, faceLeft); });
-        catS.show(catWnd, lroundf(catX - (faceLeft ? CAT_W - CAT_OX : CAT_OX) * sc), lroundf(catY - CAT_OY * sc));
-        float sq = 0, hop = 0;
-        if (h > .46f && h < .62f) sq = std::min(1.f, (h - .46f) / .04f);
-        else if (h >= .62f && h < 1) { float u = (h - .62f) / .38f; hop = 15 * sinf(PI * u); sq = u < .15f ? 1 - u / .15f : 0; }
-        ballS.size(int(BALL_W * sc + 1), int(BALL_H * sc + 1));
-        ballS.paint([&](Graphics &g) { drawBall(g, sc * 2, ballAngle, sq, hop); });
-        ballS.show(ballWnd, lroundf(m.x - BALL_OX * sc), lroundf(m.y - BALL_OY * sc));
+        catS.size(int(CAT_W * sc + 2), int(CAT_H * sc + 2));
+        float fx = catX - CAT_OX * sc, fy = catY - CAT_OY * sc, ix = floorf(fx), iy = floorf(fy);
+        // phần lẻ của toạ độ được vẽ vào hình, nên chạy chậm cũng không khựng từng điểm ảnh
+        catS.paint([&](Graphics &g, int n) { g.TranslateTransform((fx - ix) * n, (fy - iy) * n); drawCat(g, cat, sc * n); });
+        catS.show(catWnd, int(ix), int(iy));
+        static float ballSeen = -1; static POINT ballAt;
+        // bóng: bẹp, nảy hai nhịp rồi rung nhẹ
+        float u = float(now_ - tImpact), sq = 0, hop = 0;
+        if (u > 0 && u < 1) {
+            sq = u < .05f ? smooth(u / .05f) : cosf((u - .05f) * 2 * PI / .2f) * expf(-(u - .05f) * 9);
+            if (u > .1f && u < .4f) hop = 15 * sinf(PI * (u - .1f) / .3f); else if (u >= .4f && u < .58f) hop = 4.5f * sinf(PI * (u - .4f) / .18f);
+        }
+        if (redraw || u < 1.1f || ballAngle != ballSeen || ballAt.x != m.x || ballAt.y != m.y) {   // bóng nằm yên thì khỏi vẽ lại
+        ballSeen = ballAngle; ballAt = m;
+        ballS.size(int(BALL_W * sc + 2), int(BALL_H * sc + 2));
+        fx = m.x - BALL_OX * sc; fy = m.y - BALL_OY * sc; ix = floorf(fx); iy = floorf(fy);
+        ballS.paint([&](Graphics &g, int n) { g.TranslateTransform((fx - ix) * n, (fy - iy) * n); drawBall(g, sc * n, ballAngle, sq, hop); });
+        ballS.show(ballWnd, int(ix), int(iy));
+        }
     }
     if (now_ - tTop > .3) {   // luôn nổi trên các cửa sổ khác
         tTop = now_;
@@ -199,8 +242,8 @@ static void onRaw(HRAWINPUT hr) {
     USHORT f = r.data.mouse.usButtonFlags;
     if (f & RI_MOUSE_WHEEL) {
         bool up = (SHORT)r.data.mouse.usButtonData > 0;
-        tWheel = tActive = clockNow(); tHit = -10;
-        rollSpeed = up != faceLeft ? -620 : 620;       // cuộn lên thì lăn ngược lại
+        tWheel = tActive = clockNow(); tHit = tImpact = -10;
+        rollSpeed = up ? -720 : 720;       // cuộn lên thì lăn ngược lại
     }
     if (f & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_DOWN)) pendingHit = !wasDown;  // cú bấm quá nhanh
 }
@@ -217,7 +260,7 @@ static void tray(DWORD msg) {
     Shell_NotifyIconW(msg, &n);
 }
 static void setPaused(bool p) {
-    paused = p; ready = false; tHit = tWheel = -10;
+    paused = p; ready = false; tHit = tWheel = tImpact = -10;
     for (HWND w : {catWnd, ballWnd}) ShowWindow(w, p ? SW_HIDE : SW_SHOWNOACTIVATE);
     applyCursors(); tray(NIM_MODIFY);
 }
@@ -232,7 +275,8 @@ static void menu() {
     AppendMenuW(m, paused ? MF_CHECKED : 0, ID_PAUSE, L"Cho mèo nghỉ\tCtrl+Alt+M");
     AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, ID_EXIT, L"Thoát");
     POINT p; GetCursorPos(&p); SetForegroundWindow(catWnd);
-    TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, catWnd, 0); PostMessageW(catWnd, WM_NULL, 0, 0);
+    SetTimer(catWnd, 1, 10, 0);                        // menu có vòng lặp riêng, timer giữ cho mèo vẫn cử động
+    TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, catWnd, 0); PostMessageW(catWnd, WM_NULL, 0, 0); KillTimer(catWnd, 1);
     DestroyMenu(m);
 }
 static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -290,8 +334,18 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
     startGuard(); applyCursors(); tray(NIM_ADD);
     tPrev = clockNow(); tick();
     ShowWindow(catWnd, SW_SHOWNOACTIVATE); ShowWindow(ballWnd, SW_SHOWNOACTIVATE);
-    SetTimer(catWnd, 1, 10, 0);
-    MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
+    for (MSG q;;) {
+        while (PeekMessageW(&q, 0, 0, 0, PM_REMOVE)) {
+            if (q.message == WM_QUIT) goto done;
+            TranslateMessage(&q); DispatchMessageW(&q);
+        }
+        if (paused) { WaitMessage(); continue; }
+        tick();
+        if (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) { MsgWaitForMultipleObjects(0, 0, FALSE, 30, QS_ALLINPUT); if (now_ - tActive > .1) continue; }
+        double t = clockNow();                         // chờ đúng nhịp làm tươi của màn hình
+        if (FAILED(DwmFlush()) || clockNow() - t < .001) Sleep(6);
+    }
+done:
     catS.release(); ballS.release(); GdiplusShutdown(tok); CloseHandle(mtx);
     return 0;
 }

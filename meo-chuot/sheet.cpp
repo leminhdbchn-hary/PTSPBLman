@@ -11,14 +11,14 @@ int main() {
         for (int r = 0; r < 7; r++) for (int k = 0; k < 6; k++) {
             CatState s; s.coat = r; s.t = 1.2f;
             float sq = 0, hop = 0;
-            if (k == 0) s.pose = SIT;
-            if (k == 1) { s.pose = STAND; s.run = 1; s.gait = 0.9f; }
-            if (k == 2) { s.pose = STAND; s.hit = .3f; }
-            if (k == 3) { s.pose = STAND; s.hit = .55f; sq = 1; }
-            if (k == 4) { s.pose = ROLL; s.roll = 25.f + r * 50; }
-            if (k == 5) s.pose = SLEEP;
-            bool left = r == 6;
-            Bitmap c(cw, ch, PixelFormat32bppPARGB); { Graphics q(&c); q.Clear(r == 5 ? C(0x202228) : k % 2 ? C(0xF3F3F3) : C(0xDCE8F0)); drawCat(q, s, S, left);
+            if (k == 0) s.snap(SIT);
+            if (k == 1) { s.snap(STAND); s.run = 1; s.gait = 0.9f; }
+            if (k == 2) { s.snap(STAND); s.hit = .3f; }
+            if (k == 3) { s.snap(STAND); s.hit = .55f; sq = 1; }
+            if (k == 4) { s.snap(ROLL); s.roll = 25.f + r * 50; }
+            if (k == 5) s.snap(SLEEP);
+            bool left = r == 6; s.face = left ? -1 : 1;
+            Bitmap c(cw, ch, PixelFormat32bppPARGB); { Graphics q(&c); q.Clear(r == 5 ? C(0x202228) : k % 2 ? C(0xF3F3F3) : C(0xDCE8F0)); drawCat(q, s, S);
                 q.TranslateTransform((left ? CAT_W - CAT_OX - BALL_X - BALL_OX : CAT_OX + BALL_X - BALL_OX) * S, (CAT_OY - BALL_R - BALL_OY) * S); drawBall(q, S, k * 40.f, sq, hop); }
             g.DrawImage(&c, k * cw, r * ch, cw, ch);
         }
@@ -27,7 +27,7 @@ int main() {
     {
         Bitmap b(1024, 1024, PixelFormat32bppPARGB); { Graphics g(&b); quality(g);
         g.TranslateTransform(505, 665); g.ScaleTransform(15, 15);
-        CatState s; Sleek(g, s, true).head(0, 0, 0, 1); Sleek(g, s, false).head(0, 0, 0, 1); }
+        CatState s; Sleek(g, s, true).head(0, 0, 0, 1, 1, 0); Sleek(g, s, false).head(0, 0, 0, 1, 1, 0); }
         save(b, L"icon.png");
     }
     GdiplusShutdown(tok);
