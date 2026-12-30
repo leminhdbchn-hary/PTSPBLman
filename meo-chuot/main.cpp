@@ -165,14 +165,15 @@ static void tick() {
     // Di chuột: bóng lăn theo, mèo quay mặt về hướng bóng chạy
     int dx = m.x - last.x, dy = m.y - last.y; last = m;
     bool moved = dx || dy;
+    static double tMove; static float yaw = 45;
     if (moved) {
-        tActive = now_;
+        tActive = tMove = now_;
         ballAngle = fmodf(ballAngle + dx / (BALL_R * sc) * 180 / PI, 360);
         turn = clampf(turn + dx, 60);
         if (turn < -30) faceLeft = true; else if (turn > 30) faceLeft = false;
     }
     float dir = faceLeft ? -1 : 1;
-    cat.face += (dir - cat.face) * ease(16, dt);
+    static float faceV; spring(cat.face, faceV, dir, 15, dt);
 
     // Bấm: đập bóng. Giữ và kéo: thôi đập, chạy theo bóng
     bool down = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000;
@@ -192,9 +193,23 @@ static void tick() {
     float h = float(now_ - tHit) / HIT_LEN;
     cat.hit = h < 1 ? h : -1;
 
-    // Mèo đuổi theo bóng
-    spring(catX, velX, m.x - dir * BALL_X * sc, 13, dt);
-    spring(catY, velY, m.y + BALL_R * sc, 13, dt);
+    // Đuổi theo bóng
+    float denX = -cat.face * BALL_X, denY = BALL_R;
+    if (be >= 0) {
+        // Rồng xoay người theo hướng chuột đi: xuống thì nhìn thẳng, lên thì quay lưng, ngang thì hơi nghiêng cho thấy mặt
+        static float mvX, mvY, yawTo = 45, yawV;
+        mvX += (dx / dt / sc - mvX) * ease(16, dt); mvY += (dy / dt / sc - mvY) * ease(16, dt);
+        if (cat.hit < 0 && hypotf(mvX, mvY) > 90) {
+            float a = atan2f(mvX, mvY) * 180 / PI, g = fabsf(a); g = g < 90 ? g * 65 / 90 : 65 + (g - 90) * 115 / 90; a = copysignf(g, a);
+            if (fabsf(gocLech(a - yawTo)) > 5) yawTo = roundf(a / 7.5f) * 7.5f;
+        } else if (cat.hit >= 0 || now_ - tMove > .25) yawTo = yaw < 0 ? -45 : 45;      // đứng yên: quay mặt ra cho dễ thương
+        float lech = gocLech(yaw - yawTo); spring(lech, yawV, 0, cat.hit >= 0 ? 30 : 13, dt); yaw = gocLech(yawTo + lech);
+        float si = sinf(yaw * PI / 180), co = cosf(yaw * PI / 180);
+        denX = -BALL_X * clampf(si / .7071f, 1); denY += co > .7071f ? -14 * (co - .7071f) / .2929f : co < 0 ? 42 * co * co : 0;
+        faceLeft = yaw < 0; cat.face = dir = faceLeft ? -1 : 1; faceV = turn = 0;
+    }
+    spring(catX, velX, m.x + denX * sc, 18, dt);
+    spring(catY, velY, m.y + denY * sc, 18, dt);
     float speed = hypotf(velX, velY) / sc, along = velX / sc * dir;
     float want = speed < 14 ? 0 : std::min(1.f, .3f + speed / 380);
     cat.run += (want - cat.run) * ease(want > cat.run ? 14 : 8, dt);
@@ -227,25 +242,33 @@ static void tick() {
 
     // Chạy nhảy: tối đa ~70 hình/giây. Đã ngồi yên: 30, ngủ: 20, cho đỡ tốn máy
     static int beCu = -2; if (be != beCu) { beCu = be; redraw = true; }
-    if (be >= 0) rong.buoc(cat, dt);
+    if (be >= 0) {
+        // chậm thì đi, nhanh thì bay; chậm lại một lúc thì đáp xuống
+        static double tNhanh; if (speed > 260) tNhanh = now_;
+        bool datDat = dragging || rolling || cat.hit >= 0;
+        if (datDat || now_ - tNhanh > .22) rong.bay = false; else if (speed > 620) rong.bay = true;
+        spring(rong.cao, rong.caoV, rong.bay ? 1 + .07f * sinf(cat.t * 6) : 0, datDat ? 20 : rong.bay ? 9 : 8, dt);
+        rong.buoc(cat, dt, yaw, speed);
+    }
     float hienCu = hien; hien = hidden ? std::max(0.f, hien - dt / .22f) : std::min(1.f, hien + dt / .22f);
     bool calm = !(be >= 0 && rong.dangDoi()) && hien == hienCu && (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
-    if (redraw || now_ - tDraw >= (!calm ? .0125 : p == SLEEP ? .05 : .03)) {
+    if (redraw || now_ - tDraw >= (!calm ? be >= 0 ? .006 : .0125 : p == SLEEP ? .05 : .03)) {
         tDraw = now_;
         float fx, fy, ix, iy; BYTE alpha = BYTE(255 * smooth(hien));
         // phần lẻ của toạ độ được vẽ vào hình, nên chạy chậm cũng không khựng từng điểm ảnh
         static BYTE alphaCu = 255; bool xoa = !alpha && alphaCu; alphaCu = alpha;
         if (!alpha) { if (xoa) catS.show(catWnd, int(catX), int(catY), 0); }
         else if (be >= 0 && rong.chuanBi(inst, BES[be].id, sc)) {
-            catS.size(int(RONG_W * sc + 2), int(RONG_H * sc + 2));
-            fx = catX - RONG_OX * sc; fy = catY - RONG_OY * sc; ix = floorf(fx); iy = floorf(fy);
-            rong.ve(catS.px, catS.w, catS.h, catX - ix, catY - iy, cat.face < 0);
+            const float rs = rong.s();
+            catS.size(int(RONG_W * rs + 2), int(RONG_H * rs + 2));
+            fx = catX - RONG_OX * rs; fy = catY - RONG_OY * rs; ix = floorf(fx); iy = floorf(fy);
+            rong.ve(catS.px, catS.w, catS.h, catX - ix, catY - iy);
             if (rong.ngu()) {
                 Bitmap b(catS.w, catS.h, catS.w * 4, PixelFormat32bppPARGB, (BYTE *)catS.px); Graphics g(&b); quality(g);
                 g.TranslateTransform(catX - ix, catY - iy); g.ScaleTransform(sc * (cat.face < 0 ? -1 : 1), sc); g.TranslateTransform(ZZ_X, ZZ_Y); snore(g, cat.t);
             }
             catS.show(catWnd, int(ix), int(iy), alpha);
-        } else {
+        } else if (be < 0) {
             catS.size(int(CAT_W * sc + 2), int(CAT_H * sc + 2));
             fx = catX - CAT_OX * sc; fy = catY - CAT_OY * sc; ix = floorf(fx); iy = floorf(fy);
             catS.paint([&](Graphics &g, int n) { g.TranslateTransform((fx - ix) * n, (fy - iy) * n); drawCat(g, cat, sc * n); });

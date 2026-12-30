@@ -6,5 +6,5 @@ const sv=http.createServer((q,a)=>{const u=q.url.split('?')[0],f=u.startsWith('/
  a.setHeader('content-type',f.endsWith('.js')?'text/javascript':'text/html');let b=fs.readFileSync(f);if(f.endsWith('rong3d/rong.js'))b=va(b.toString());a.end(b);}).listen(0,'127.0.0.1',async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage();p.on('pageerror',e=>console.log('LOI',e.message));p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));
  await p.goto(`http://127.0.0.1:${sv.address().port}/quay.html`);await p.waitForFunction('window.san',null,{timeout:60000});
- for(const m of bes){const t=Date.now();await p.evaluate(([m,o])=>dung(m,o),[m,opt]);for(const [k,n] of clips){const u=await p.evaluate(([k,n,c])=>taTranh(quay(k,n),c),[k,n,opt.cot||n]);fs.writeFileSync(`${OUT}/${m}-${k}.png`,Buffer.from(u.split(',')[1],'base64'));}console.log(m,(Date.now()-t)/1000+'s');}
+ for(const m of bes){const t=Date.now();await p.evaluate(([m,o])=>dung(m,o),[m,opt]);for(const [k,n] of clips){const u=await p.evaluate(([k,n,c])=>taTranh(quay(k,n),25),[k,n,opt.cot||n]);fs.writeFileSync(`${OUT}/${m}-${k}.png`,Buffer.from(u.split(',')[1],'base64'));}console.log(m,(Date.now()-t)/1000+'s');}
  await b.close();sv.close();});

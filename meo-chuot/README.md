@@ -4,7 +4,7 @@
 
 | Bạn làm | Bé làm |
 | --- | --- |
-| Di chuột | Chạy đuổi theo bóng |
+| Di chuột | Đuổi theo bóng. Rồng xoay người theo hướng chuột: chậm thì đi, nhanh thì xoè cánh bay |
 | Bấm chuột | Giơ chân đập bóng, bóng bẹp rồi nảy lên |
 | Giữ và kéo | Chạy theo quả bóng đang lăn |
 | Cuộn | Cuộn mình lăn tròn |

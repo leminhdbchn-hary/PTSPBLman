@@ -10,12 +10,12 @@ const V=(x,y,z)=>new T.Vector3(x,y,z),PI=Math.PI;
 const cv=document.getElementById('c'),r=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true});
 r.setClearColor(0,0);r.toneMapping=T.AgXToneMapping;r.toneMappingExposure=1.25;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
 const s=new T.Scene();
-{const u=Uint8Array.from(atob(ANH_SANG.ngay),c=>c.charCodeAt(0)),e=new T.DataTexture(new Uint16Array(u.buffer),128,64,T.RGBAFormat,T.HalfFloatType);e.mapping=T.EquirectangularReflectionMapping;e.magFilter=e.minFilter=T.LinearFilter;e.needsUpdate=true;s.environment=new T.PMREMGenerator(r).fromEquirectangular(e).texture;}
+{const u=Uint8Array.from(atob(ANH_SANG.ngay),c=>c.charCodeAt(0)),px=new Uint16Array(u.buffer);for(let y=0;y<64;y++)for(let x=32;x<96;x++)for(let c=0;c<4;c++)px[(y*128+x)*4+c]=px[(y*128+(191-x)%128)*4+c];const e=new T.DataTexture(px,128,64,T.RGBAFormat,T.HalfFloatType);e.mapping=T.EquirectangularReflectionMapping;e.magFilter=e.minFilter=T.LinearFilter;e.needsUpdate=true;s.environment=new T.PMREMGenerator(r).fromEquirectangular(e).texture;}
 const sun=new T.DirectionalLight('#ffdcb4',2.55);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-3,right:3,top:3.5,bottom:-2,near:1,far:24});sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.03;sun.shadow.radius=5;s.add(sun,sun.target);
 const load=b=>{const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0));return new Promise((ok,no)=>new T.GLTFLoader().parse(u.buffer,'',g=>ok(g.scene),no));};
 const goc=await load(gd1);
-export const YAW=44*PI/180;
-let d,W,H,OY,cam;const DUNG_={hy:1.17,hz:-.80,p:[0,0,0,0,0],ft:[.38,.54,0],fs:[.42,-.62,0],d:[-.10,.17,.10],bend:0,canh:.80};
+export const YAW=45*PI/180;
+let d,W,H,OY,cam,NX=-4;const DUNG_={hy:1.17,hz:-.80,p:[0,0,0,0,0],ft:[.38,.54,0],fs:[.42,-.62,0],d:[-.10,.17,.10],bend:0,canh:.80};
 // px: số điểm ảnh cho mỗi đơn vị rồng; ox, oy: chỗ đặt gốc rồng (giữa bàn chân) trong khung
 window.dung=(m,o)=>{
   if(d)s.remove(d.g);
@@ -30,20 +30,24 @@ const buoc=(dt)=>{const n=Math.max(1,Math.round(dt*60));for(let i=0;i<n;i++)d.up
 const out=document.createElement('canvas');
 function chup(cd){
   d.chop=99;const p=cd||d.g.position;cam.position.set(p.x,0,p.z).add(cam.off);cam.lookAt(p.x,0,p.z);
-  sun.position.set(p.x-4,7.4,p.z+7);sun.target.position.set(p.x,.8,p.z);
+  sun.position.set(p.x+NX,7.4,p.z+7);sun.target.position.set(p.x,.8,p.z);
   r.render(s,cam);out.width=W;out.height=H;const g=out.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(cv,0,0,W,H);
   return g.getImageData(0,0,W,H);}
 // hoà đuôi vòng lặp vào đầu để lặp không giật
 function noi(ds,n){const k=ds.length-n;for(let i=0;i<k;i++){const a=ds[i].data,b=ds[n+i].data,t=(i+1)/(k+1);for(let j=0;j<a.length;j+=4){const x=a[j+3]*t,y=b[j+3]*(1-t),q=x+y;for(let c=0;c<3;c++)a[j+c]=q?(a[j+c]*x+b[j+c]*y)/q:0;a[j+3]=q;}}return ds.slice(0,n);}
 const yen=(tu,mat,giay)=>{d.chop=99;d.diTo=d.chayTo=0;d.tuThe(tu);d.bieuCam(mat);for(let i=0;i<giay*60;i++)d.update(1/60);};
+const vong=(n,fps)=>{const ds=[];for(let i=0;i<n+Math.ceil(n/6);i++){ds.push(chup());buoc(1/fps);}return noi(ds,n);};
 const thang=(n,fps)=>{const ds=[];for(let i=0;i<n;i++){ds.push(chup());buoc(1/fps);}return ds;};
+const GOC=25,truc=new T.Group();s.add(truc);
+function quanh(){const p=d.g.position.clone(),ds=[];s.remove(d.g);truc.add(d.g);
+  for(let i=0;i<GOC;i++){const y=i/(GOC-1)*PI;truc.quaternion.setFromAxisAngle(V(0,1,0),y-YAW);truc.position.copy(p).sub(p.clone().applyQuaternion(truc.quaternion));truc.updateMatrixWorld(true);NX=-4*Math.min(1,Math.sin(y)/Math.sin(YAW));ds.push(chup());}
+  truc.remove(d.g);s.add(d.g);NX=-4;return ds;}
 window.quay=(ten,n)=>{
   if(ten==='dung'){yen('dung','thuong',3);return thang(n,10);}
   if(ten==='ngoi'){yen('ngoi','thuong',3);const ds=[];for(let i=0;i<n;i++){ds.push(chup());d.chop=i===Math.round(n*.62)?0:99;buoc(1/9);}return ds;}
   if(ten==='ngu'){yen('ngu','ngu',5);return thang(n,5);}
   if(ten==='ngoixuong'){yen('dung','thuong',3);d.tuThe('ngoi',9);const ds=[];for(let i=0;i<n;i++){ds.push(chup());buoc(.8/n);}return ds;}
   if(ten==='nguxuong'){yen('ngoi','thuong',3);d.tuThe('ngu',5);d.bieuCam('ngu');const ds=[];for(let i=0;i<n;i++){ds.push(chup());buoc(1.5/n);}return ds;}
-  if(ten==='xoay'){const ds=[];for(let i=0;i<n;i++){d.g.rotation.y=YAW*(1-(i+1)/n);d.legs.forEach(l=>{l.w=l.sw=undefined;});d.dY=[];yen('dung','chuY',1.2);ds.push(chup());}d.g.rotation.y=YAW;d.dY=[];d.legs.forEach(l=>{l.w=l.sw=undefined;});return ds;}
   if(ten==='dap'){yen('dung','hai',3);const ds=[],p0=d.g.position.clone(),huong=V(Math.sin(YAW),0,Math.cos(YAW));
     const LEN={hy:1.12,hz:-.62,p:[-.50,-.52,-.46,-.22,-.06],ft:[.30,.95,-.7],fs:[.42,-.45,0],d:[.35,.16,0],bend:0,canh:.1},VO={hy:.98,hz:-.62,p:[.20,.24,.24,.16,.12],ft:[.36,1.00,-.1],fs:[.42,-.72,0],d:[.60,.10,0],bend:0,canh:.3};
     const E=(a,b,t)=>{t=Math.min(1,Math.max(0,t));return a+(b-a)*t*t*(3-2*t);};
@@ -54,9 +58,19 @@ window.quay=(ten,n)=>{
         d.tay={w,x:.24,y,z,f:u<.4?-.7:.05};d.chop=99;d.update(.5/n/6);}
       if(i===Math.round(n*.28))d.cuChi('keu',.45);}
     d.tay=null;d.nhay=0;d.g.position.copy(p0);return ds;}
-  if(ten==='chay'){const K=KIEU[d.kieuI],cad=Math.min(1.28,K.cad[1]),v=cad*K.sai[1]/K.tru[1];d.tuThe('vui');d.bieuCam('hai');d.diTo=1;d.chayTo=1;
-    const di=dt=>{const m=Math.max(1,Math.round(dt*90));for(let i=0;i<m;i++){d.g.position.x+=Math.sin(YAW)*v*dt/m;d.g.position.z+=Math.cos(YAW)*v*dt/m;d.update(dt/m);}};
-    di(4);const ds=[];for(let i=0;i<n+4;i++){ds.push(chup());di(1/cad/n);}d.diTo=d.chayTo=0;d.g.position.set(0,0,0);d.gpC=undefined;d.vel.set(0,0,0);d.legs.forEach(l=>{l.w=l.sw=undefined;});return noi(ds,n);}
+  // lưới: mỗi nhịp chụp đủ GOC góc từ chính diện (0) tới quay lưng (180), tư thế giữ nguyên, chỉ xoay cả bé
+  if(ten==='di'){const K=KIEU[d.kieuI],cad=K.cad[0],v=cad*K.sai[0]/K.tru[0];d.tuThe('vui');d.bieuCam('hai');d.diTo=1;d.chayTo=0;
+    const di=dt=>{const m=Math.max(1,Math.round(dt*90));for(let i=0;i<m;i++){d.chop=99;d.g.position.x+=Math.sin(YAW)*v*dt/m;d.g.position.z+=Math.cos(YAW)*v*dt/m;d.update(dt/m);}};
+    di(4);while(d.buoc%1<.97)di(.004);while(d.buoc%1>.5)di(.002);
+    const ds=[];for(let i=0;i<n;i++){ds.push(...quanh());di(1/cad/n);}
+    d.diTo=0;d.g.position.set(0,0,0);d.gpC=undefined;d.vel.set(0,0,0);d.dY=[];d.legs.forEach(l=>{l.w=l.sw=undefined;});return ds;}
+  if(ten==='bay'){const co=d.canh.map(c=>[c.g.scale.x,c.g.position.clone()]),ds=[],TO=1.5;   // cánh xoè to hơn lúc đứng để thấy rõ
+    const LUOT={hy:1.30,hz:-.78,p:[-.02,-.06,-.12,-.10,.0],ft:[.34,.86,.95],fs:[.36,-1.15,.9],d:[.12,.14,.0],bend:0,canh:0};
+    const canh=vp=>d.canh.forEach((c,i)=>{const q=i?1:-1;c.g.scale.setScalar(co[i][0]*TO);c.g.position.copy(co[i][1]).add(V(q*.06,.22,-.10));c.g.rotation.set(.30,q*.30,q*(.30+.72*Math.sin(vp)));});
+    d.tuThe('bay');d.to=LUOT;d.bieuCam('hai');d.g.position.y=-.30;const qua=dt=>{d.chop=99;d.update(dt);};
+    for(let i=0;i<240;i++)qua(1/60);const v0=d.voT;qua(1/60);const nhip=(d.voT-v0)*60;d.voT=0;for(let i=0;i<n*3;i++)qua(1/n/nhip);d.voT=0;
+    for(let i=0;i<n;i++){canh(i/n*2*PI);ds.push(...quanh());qua(1/n/nhip);}
+    d.canh.forEach((c,i)=>{c.g.scale.setScalar(co[i][0]);c.g.position.copy(co[i][1]);});d.g.position.y=0;d.dY=[];d.legs.forEach(l=>{l.w=l.sw=undefined;});return ds;}
   if(ten==='lan'){d.dY=[];d.tuThe('lan');d.bieuCam('ve');d.to={hy:.62,hz:-.42,p:[-.15,.15,.45,.62,.60],ft:[.30,.50,.6],fs:[.50,.22,-1.0],d:[-.1,.0,.98],bend:.22,canh:1};d.vayS=.2;d.vay=.2;d.nhanh=8;d.chop=99;for(let i=0;i<200;i++)d.update(1/60);
     const g=new T.Group(),ds=[],C=V(0,1.62,.62).applyAxisAngle(V(0,1,0),YAW),ax=V(1,0,0).applyAxisAngle(V(0,1,0),YAW).lerp(V(0,0,-1),.6).normalize();s.remove(d.g);g.add(d.g);s.add(g);
     for(let i=0;i<n;i++){const q=new T.Quaternion().setFromAxisAngle(ax,i/n*2*PI);g.quaternion.copy(q);g.position.copy(C).sub(C.clone().applyQuaternion(q)).add(V(-C.x,.75,0));g.updateMatrixWorld(true);
