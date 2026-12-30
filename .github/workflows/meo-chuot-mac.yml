@@ -1,0 +1,21 @@
+name: Mèo Chuột cho macOS
+on:
+  push:
+    branches: ["claude/nifty-brown-0suv69"]
+    paths: ["meo-chuot/**", ".github/workflows/meo-chuot-mac.yml"]
+permissions:
+  contents: read
+jobs:
+  dung:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: mkdir ra && ./meo-chuot/mac/build.sh ra && file ra/MeoChuot.app/Contents/MacOS/MeoChuot && ditto -c -k --keepParent ra/MeoChuot.app MeoChuot-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with: {name: MeoChuot-Mac, path: MeoChuot-Mac.zip, retention-days: 7}
+      - run: ./meo-chuot/mac/thu.sh "$PWD/ra/MeoChuot.app" "$PWD/anh"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: anh, path: anh, retention-days: 7}

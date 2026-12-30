@@ -133,3 +133,25 @@ inline void drawBall(Graphics &g, float scale, float angle, float squash, float 
     SolidBrush hi(Color(215, 255, 255, 255)); g.FillEllipse(&hi, -4.8f, -5.9f, 4.4f, 2.9f);
     g.Restore(st);
 }
+
+// Hình của một cửa sổ trong suốt
+struct NenVe {
+    DWORD *px = 0; int w = 0, h = 0, n = 2;
+    std::vector<DWORD> hi;
+    // Vẽ to gấp 2-3 lần rồi thu nhỏ cho nét mượt
+    template <class F> void paint(F f) {
+        std::fill(hi.begin(), hi.end(), 0);
+        { Bitmap b(w * n, h * n, w * n * 4, PixelFormat32bppPARGB, (BYTE *)hi.data()); Graphics g(&b); f(g, n); g.Flush(FlushIntentionSync); }
+        const DWORD mul = 65536 / (n * n) + 1;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            DWORD rb = 0, ag = 0;
+            for (int j = 0; j < n; j++) {
+                const DWORD *a = &hi[(size_t(y) * n + j) * w * n + x * n];
+                for (int i = 0; i < n; i++) { rb += a[i] & 0xFF00FF; ag += (a[i] >> 8) & 0xFF00FF; }
+            }
+            if (!ag) { px[y * w + x] = 0; continue; }
+            auto avg = [&](DWORD v) { return (v * mul) >> 16; };
+            px[y * w + x] = avg(rb & 0xFFFF) | avg(ag & 0xFFFF) << 8 | avg(rb >> 16) << 16 | avg(ag >> 16) << 24;
+        }
+    }
+};
