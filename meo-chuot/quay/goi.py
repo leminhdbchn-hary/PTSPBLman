@@ -1,20 +1,24 @@
-# Nén khung hình mỗi động tác: màu là JPEG (vùng trong suốt loang màu mép cho khỏi viền bẩn), độ trong là PNG xám
-import sys,io,os
+# Nén khung hình: mỗi động tác một tệp .khung, gồm nhiều hàng 25 khung; mỗi hàng là [độ dài 4 byte][ảnh WebP]
+import sys,io,os,struct
 from PIL import Image,ImageFilter
-import numpy as np
 from concurrent.futures import ThreadPoolExecutor
+KH=192; K='dung ngoi ngu ngoixuong nguxuong dap choang ngat nam lan di bay'.split()
 def goi(a):
-    src,dst,q=a
-    A=Image.open(src).convert('RGBA'); a=np.asarray(A).astype(np.float32); al=a[...,3:]/255; pm=a[...,:3]*al; fill=np.zeros_like(pm); w=np.zeros_like(al)
-    P=Image.fromarray(pm.astype(np.uint8)); L=Image.fromarray(a[...,3].astype(np.uint8))
-    for r in (3,8):
-        p=np.asarray(P.filter(ImageFilter.GaussianBlur(r))).astype(np.float32); l=np.asarray(L.filter(ImageFilter.GaussianBlur(r))).astype(np.float32)[...,None]/255
-        m=(w<.02)&(l>.02); fill=np.where(m,p/np.maximum(l,.02),fill); w=np.where(m,l,w)
-    out=np.where(al>.02,a[...,:3],np.where(w>.02,fill,128)).clip(0,255).astype(np.uint8)
-    Image.fromarray(out).filter(ImageFilter.UnsharpMask(1,55,1)).save(dst+'.jpg','JPEG',quality=q,subsampling=2,optimize=True); L.quantize(32).convert('L').save(dst+'.png','PNG',optimize=True)
-    return dst,(os.path.getsize(dst+'.jpg')+os.path.getsize(dst+'.png'))//1024
+    src,dst,q=a; A=Image.open(src).convert('RGBA'); L=A.getchannel('A').point(lambda v:0 if v<6 else v)
+    # loang màu mép ra vùng trong suốt cho khỏi viền bẩn, rồi làm nét
+    P=Image.new('RGB',A.size); P.paste(A.convert('RGB'),(0,0),L); B=P.copy(); m=L
+    for r in (2,5):
+        p=P.filter(ImageFilter.BoxBlur(r)); l=m.filter(ImageFilter.BoxBlur(r))
+        import numpy as np
+        pn=np.asarray(p,np.float32); ln=np.asarray(l,np.float32)[...,None]/255; bn=np.asarray(B); mn=np.asarray(m)[...,None]
+        n=np.where(mn>40,bn if r==2 else bn,np.clip(pn/np.maximum(ln,.02),0,255)).astype(np.uint8)
+        if r==2: A1=np.asarray(A.convert('RGB')); n=np.where(np.asarray(L)[...,None]>40,A1,n)
+        B=Image.fromarray(n); mm=(np.maximum(mn[...,0],(ln[...,0]>.02)*255)).astype(np.uint8); m=Image.fromarray(mm); P=Image.new('RGB',A.size); P.paste(B,(0,0),m)
+    R=B.filter(ImageFilter.UnsharpMask(1,55,1)); R.putalpha(L); out=b''
+    for y in range(0,A.height,KH):
+        b=io.BytesIO(); R.crop((0,y,A.width,y+KH)).save(b,'WEBP',quality=q,method=4,alpha_quality=80); d=b.getvalue(); out+=struct.pack('<I',len(d))+d
+    open(dst,'wb').write(out); return len(out)
 if __name__=='__main__':
-    d,o,m=sys.argv[1:4]; os.makedirs(o,exist_ok=True)
-    k='dung ngoi ngu ngoixuong nguxuong dap choang ngat nam di bay'.split()
+    d,o,ms=sys.argv[1:4]; q=int(sys.argv[4]) if len(sys.argv)>4 else 80; os.makedirs(o,exist_ok=True)
     with ThreadPoolExecutor(3) as e:
-        for r in e.map(goi,[(f'{d}/{m}-{x}.png',f'{o}/{m}-{x}',84) for x in k]): print(*r,'KB')
+        for m in ms.split(','): print(m,sum(e.map(goi,[(f'{d}/{m}-{x}.png',f'{o}/{m}-{x}.khung',q) for x in K if os.path.exists(f'{d}/{m}-{x}.png')]))//1024,'KB',flush=True)

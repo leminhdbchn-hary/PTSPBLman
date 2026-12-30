@@ -20,7 +20,7 @@ let d,W,H,OY,cam,NX=-4;const DUNG_={hy:1.17,hz:-.80,p:[0,0,0,0,0],ft:[.38,.54,0]
 window.dung=(m,o)=>{
   if(d)s.remove(d.g);
   if(m>=7){const G=GIONG[m-7];MAU[m]=bangMau({g:m-7,sungL:G.sungL,canhL:G.canhL,kieu:(m-7)%7,mau:{}});}
-  d=new Rong(goc.clone(true),GD[0],MAU[m],{k:1,gd:0,tuoi:0,canh:MAU[m].canhL?1.28:0,sung:.98,kieu:m,cuiCo:0,cuiDau:0,guc:0,cuon:0});
+  d=new Rong(goc.clone(true),GD[0],MAU[m],{k:1,gd:0,tuoi:0,canh:1.28,sung:.98,kieu:m,cuiCo:0,cuiDau:0,guc:0,cuon:0});
   if(m>=7&&GIONG[m-7].ten==='Bò Sữa')d.matDo({co:'chuong'});
   d.vat=[];d.F.traverse(x=>{if(x.isMesh)x.frustumCulled=false;});s.add(d.g);d.g.rotation.y=YAW;
   ({W,H}=o);OY=o.oy;r.setPixelRatio(1);r.setSize(W*2,H*2,false);

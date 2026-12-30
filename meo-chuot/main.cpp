@@ -11,7 +11,7 @@
 
 static const wchar_t *APP = L"Mèo Chuột", *KEY = L"Software\\MeoChuot",
                      *RUNKEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-enum { WM_TRAY = WM_APP + 1, ID_COAT = 100, ID_RONG = 150, ID_SIZE = 200, ID_PAUSE = 300, ID_ARROW, ID_AUTO, ID_HIDE, ID_EXIT };
+enum { WM_TRAY = WM_APP + 1, ID_RONG = 150, ID_SIZE = 200, ID_PAUSE = 300, ID_ARROW, ID_AUTO, ID_HIDE, ID_EXIT };
 static const float SIZES[3] = {0.6f, 0.85f, 1.2f};
 static const wchar_t *SIZE_NAMES[3] = {L"Nhỏ", L"Vừa", L"To"};
 
@@ -19,8 +19,8 @@ static HINSTANCE inst;
 static HWND catWnd, ballWnd;
 static UINT taskbarCreated;
 static HICON trayIcon;
-static DWORD coat = 0, sizeIdx = 1, keepArrow = 0;
-static int be = 0;                                  // bé rồng đang chọn trong BES, -1: mèo
+static DWORD sizeIdx = 1, keepArrow = 0;
+static int be = 0;                                  // bé đang chọn trong BES
 static bool paused = false, hidden = false;         // hidden: bé trốn, chỉ còn quả bóng
 
 // ---- Cửa sổ trong suốt ----
@@ -196,13 +196,13 @@ static void tick() {
 
     // Đuổi theo bóng
     float denX = -cat.face * BALL_X, denY = BALL_R;
-    // Diễn riêng của rồng: cuộn chuột thì bay xoay tít; quay chuột vòng vòng thì chóng mặt, bung bão lá rồi ngất
+    // Diễn riêng: cuộn chuột thì rồng bay xoay tít (mèo lăn tròn); quay chuột vòng vòng thì chóng mặt, tung chiêu rồi ngất
     static double tSay = -1; static float mvX, mvY, yawTo = 45, yawV, dat = 45, vong, gocCu, chieu = 1;
     enum { TINH, BAO, CHAO, NGA, NAM_IM, DAY } say = TINH; float ts = float(now_ - tSay);
     static const float MOC[] = {1.7f, 3.1f, 4.1f, 7.2f, 7.9f};                                      // lúc kết thúc của từng cảnh
     static bool xoayTit;
-    if (be < 0) tSay = -1;
-    if (be >= 0) {
+    const bool meo = BES[be].meo;
+    {
         mvX += (dx / dt / sc - mvX) * ease(16, dt); mvY += (dy / dt / sc - mvY) * ease(16, dt);
         const float mv = hypotf(mvX, mvY), gocMv = atan2f(mvX, mvY) * 180 / PI;
         float lg = gocLech(gocMv - gocCu); gocCu = gocMv; vong *= expf(-dt / 2);
@@ -211,14 +211,14 @@ static void tick() {
         if (tSay >= 0) { int i = 0; while (i < 5 && ts >= MOC[i]) i++; if (i == 5) { tSay = -1; tActive = now_; } else say = decltype(say)(BAO + i); }
         if (say != TINH) { tHit = -10; cat.hit = -1; tWheel = -10; tActive = now_; }
 
-        const bool cuon = now_ - tWheel < .3;
+        const bool cuon = !meo && now_ - tWheel < .3;
         if (cuon || say == BAO) {
             if (cuon) chieu = rollSpeed > 0 ? 1 : -1;
             yawV += (chieu * (say == BAO ? 900 : 640) - yawV) * ease(9, dt); yaw = gocLech(yaw + yawV * dt); xoayTit = true;
         } else {
             if (say != TINH) { yaw = yawTo = dat < 0 ? -45 : 45; yawV = 0; xoayTit = false; }
             else if (xoayTit) { float toi = gocLech(yaw + yawV * .11f); yawTo = fabsf(gocLech(toi - 45)) < fabsf(gocLech(toi + 45)) ? 45 : -45; xoayTit = false; tMove = now_ - 1; }
-            // Rồng xoay người theo hướng chuột đi: xuống thì nhìn thẳng, lên thì quay lưng, ngang thì hơi nghiêng cho thấy mặt
+            // Bé xoay người theo hướng chuột đi: xuống thì nhìn thẳng, lên thì quay lưng, ngang thì hơi nghiêng cho thấy mặt
             else if (cat.hit < 0 && mv > 90) {
                 float a = gocMv, g = fabsf(a); g = g < 90 ? g * 65 / 90 : 65 + (g - 90) * 115 / 90; a = copysignf(g, a);
                 if (fabsf(gocLech(a - yawTo)) > 4) yawTo = roundf(a / 5) * 5;
@@ -245,8 +245,8 @@ static void tick() {
 
     // Lăn: thôi cuộn thì lăn nốt cho trọn vòng rồi mới đứng dậy
     static float spin;
-    if (be >= 0) cat.roll = spin = 0;
-    bool wheel = be < 0 && now_ - tWheel < .3;
+    if (!meo || say != TINH) cat.roll = spin = 0;
+    bool wheel = meo && now_ - tWheel < .3;
     if (wheel) { spin += (rollSpeed - spin) * ease(14, dt); cat.roll += spin * dt; }
     else if (cat.roll) {
         float goal = (spin >= 0 ? ceilf(cat.roll / 360 - .12f) : floorf(cat.roll / 360 + .12f)) * 360;
@@ -255,7 +255,7 @@ static void tick() {
     }
     bool rolling = wheel || fabsf(remainderf(cat.roll, 360)) > 25;
 
-    cat.t = fmodf(cat.t + dt, 3600); cat.coat = coat;
+    cat.t = fmodf(cat.t + dt, 3600);
     double idle = now_ - tActive;
     Pose p = rolling ? ROLL : (cat.hit >= 0 || cat.run > .08f || idle < .6) ? STAND : idle < 6 ? SIT : SLEEP;
     if (p != cat.pose) { cat.pose = p; cat.pop = 1; }
@@ -264,36 +264,36 @@ static void tick() {
     for (int i = 0; i < 4; i++) cat.w[i] += ((i == p) - cat.w[i]) * k;
 
     // Chạy nhảy: tối đa ~70 hình/giây. Đã ngồi yên: 30, ngủ: 20, cho đỡ tốn máy
-    static int beCu = -2; if (be != beCu) { beCu = be; redraw = true; }
-    if (be >= 0) {
-        // chậm thì đi, nhanh thì bay; chậm lại một lúc thì đáp xuống
+    static int beCu = -2; if (be != beCu) { beCu = be; redraw = true; bao.la.clear(); bao.kieu = BES[be].chieu; }
+    {
+        // chậm thì đi, nhanh thì bay (mèo thì phi); chậm lại một lúc thì đáp xuống
         static double tNhanh; if (speed > 260) tNhanh = now_;
-        bool datDat = dragging || cat.hit >= 0 || say > BAO, tit = say == BAO || now_ - tWheel < .3;
-        if (tit) { rong.bay = true; tNhanh = now_; } else if (datDat || now_ - tNhanh > .22) rong.bay = false; else if (speed > 620) rong.bay = true;
-        spring(rong.cao, rong.caoV, rong.bay ? 1 + .07f * sinf(cat.t * 6) : 0, datDat ? 20 : rong.bay ? 9 : 8, dt);
-        rong.dien = say == CHAO ? CHOANG : say == NGA || say == DAY ? NGAT : say == NAM_IM ? NAM : -1;
-        rong.dienF = say == CHAO ? fmodf(ts / 1.1f, 1) * CLIP_N[CHOANG] : say == NGA ? (ts - MOC[1]) * CLIP_N[NGAT] : say == DAY ? (1 - (ts - MOC[3]) / .7f) * CLIP_N[NGAT] * .62f
+        bool datDat = dragging || cat.hit >= 0 || say > BAO, tit = !meo && (say == BAO || now_ - tWheel < .3);
+        if (tit) { rong.bay = true; tNhanh = now_; } else if (datDat || now_ - tNhanh > .22) rong.bay = false; else if (speed > (meo ? 480 : 620) && say == TINH) rong.bay = true;
+        spring(rong.cao, rong.caoV, rong.bay && !meo ? 1 + .07f * sinf(cat.t * 6) : 0, datDat ? 20 : rong.bay ? 9 : 8, dt);
+        rong.dien = say == CHAO ? CHOANG : say == NGA || say == DAY ? NGAT : say == NAM_IM ? NAM : cat.roll ? LAN : -1;
+        rong.dienF = say == TINH ? (cat.roll / 360 - floorf(cat.roll / 360)) * CLIP_N[LAN] : say == CHAO ? fmodf(ts / 1.1f, 1) * CLIP_N[CHOANG] : say == NGA ? (ts - MOC[1]) * CLIP_N[NGAT] : say == DAY ? (1 - (ts - MOC[3]) / .7f) * CLIP_N[NGAT] * .62f
                    : CLIP_N[NAM] * (.5f - .5f * cosf((ts - MOC[2]) * 2.6f));
         // lá cuốn quanh bé, bung ra một phát trước khi rơi xuống
         static int bungRoi; if (say != BAO) bungRoi = 0;
-        if (say == BAO) { if (ts < 1.35f) bao.cuon(60, dt, 55, rong.cao * CAO); else if (!bungRoi) { bungRoi = 1; bao.bung(64); } }
+        if (say == BAO) { if (ts < 1.35f) bao.cuon(meo ? 16 : 60, dt, 55, rong.cao * CAO); else if (!bungRoi) { bungRoi = 1; bao.bung(meo ? 22 : 64); } }
         else if (tit) bao.cuon(12, dt, 24, rong.cao * CAO);
-        static double tRoi; if (say == NAM_IM && now_ - tRoi > .45) { tRoi = now_; bao.roi(); }
+        static double tRoi; if (!meo && say == NAM_IM && now_ - tRoi > .45) { tRoi = now_; bao.roi(); }
         bao.sao += ((say == CHAO || say == NGA || say == NAM_IM) - bao.sao) * ease(7, dt);
         const float nga = say == NGA ? smooth((ts - MOC[1]) / .55f) : say == NAM_IM ? 1 : say == DAY ? 1 - smooth((ts - MOC[3]) / .5f) : 0;
-        bao.saoX = dir * (26 + 12 * nga); bao.saoY = -104 + 4 * nga;
+        bao.saoX = dir * (26 + 12 * nga); bao.saoY = meo ? -88 + 8 * nga : -104 + 4 * nga;
         bao.buoc(dt, chieu);
         rong.buoc(cat, dt, yaw, speed);
     }
     float hienCu = hien; hien = hidden ? std::max(0.f, hien - dt / .22f) : std::min(1.f, hien + dt / .22f);
-    bool calm = !(be >= 0 && (rong.dangDoi() || bao.co())) && hien == hienCu && (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
-    if (redraw || now_ - tDraw >= (!calm ? be >= 0 ? .006 : .0125 : p == SLEEP ? .05 : .03)) {
+    bool calm = !rong.dangDoi() && !bao.co() && hien == hienCu && (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
+    if (redraw || now_ - tDraw >= (!calm ? .006 : p == SLEEP ? .05 : .03)) {
         tDraw = now_;
         float fx, fy, ix, iy; BYTE alpha = BYTE(255 * smooth(hien));
         // phần lẻ của toạ độ được vẽ vào hình, nên chạy chậm cũng không khựng từng điểm ảnh
         static BYTE alphaCu = 255; bool xoa = !alpha && alphaCu; alphaCu = alpha;
         if (!alpha) { if (xoa) catS.show(catWnd, int(catX), int(catY), 0); }
-        else if (be >= 0 && rong.chuanBi(inst, BES[be].id, sc)) {
+        else if (rong.chuanBi(inst, BES[be].id, sc)) {
             const float rs = rong.s(); const bool fx_ = bao.co(); const float ow = fx_ ? FX_OX : RONG_OX, oh = fx_ ? FX_OY : RONG_OY;
             catS.size(int((fx_ ? FX_W : RONG_W) * rs + 2), int((fx_ ? FX_H : RONG_H) * rs + 2));
             const int gx = int(ow * rs), gy = int(oh * rs); ix = roundf(catX) - gx; iy = roundf(catY) - gy;
@@ -302,15 +302,11 @@ static void tick() {
                 Bitmap b(catS.w, catS.h, catS.w * 4, PixelFormat32bppPARGB, (BYTE *)catS.px); Graphics g(&b); quality(g);
                 g.TranslateTransform(gx, gy); g.ScaleTransform(rs, rs); f(g); g.Flush(FlushIntentionSync);
             };
+            if (fx_ && bao.kieu == TUYET) bao.veSanTuyet(rs);
             if (fx_) them([](Graphics &g) { bao.ve(g, false); });
             rong.ve(catS.px, catS.w, catS.h, gx, gy);
             if (fx_) them([](Graphics &g) { bao.ve(g, true); });
             if (rong.ngu()) them([](Graphics &g) { g.ScaleTransform(cat.face < 0 ? -1 : 1, 1); g.TranslateTransform(ZZ_X, ZZ_Y); snore(g, cat.t); });
-            catS.show(catWnd, int(ix), int(iy), alpha);
-        } else if (be < 0) {
-            catS.size(int(CAT_W * sc + 2), int(CAT_H * sc + 2));
-            fx = catX - CAT_OX * sc; fy = catY - CAT_OY * sc; ix = floorf(fx); iy = floorf(fy);
-            catS.paint([&](Graphics &g, int n) { g.TranslateTransform((fx - ix) * n, (fy - iy) * n); drawCat(g, cat, sc * n); });
             catS.show(catWnd, int(ix), int(iy), alpha);
         }
         static float ballSeen = -1; static POINT ballAt;
@@ -366,8 +362,6 @@ static void setPaused(bool p) {
 static void menu() {
     HMENU m = CreatePopupMenu(), a = CreatePopupMenu(), b = CreatePopupMenu();
     for (size_t i = 0; i < BES.size(); i++) AppendMenuW(a, (int)i == be ? MF_CHECKED : 0, ID_RONG + i, BES[i].name);
-    AppendMenuW(a, MF_SEPARATOR, 0, 0);
-    for (size_t i = 0; i < coats().size(); i++) AppendMenuW(a, be < 0 && i == coat ? MF_CHECKED : 0, ID_COAT + i, (std::wstring(L"Mèo: ") + coats()[i].name).c_str());
     for (int i = 0; i < 3; i++) AppendMenuW(b, i == (int)sizeIdx ? MF_CHECKED : 0, ID_SIZE + i, SIZE_NAMES[i]);
     AppendMenuW(m, MF_POPUP, (UINT_PTR)a, L"Chọn bé"); AppendMenuW(m, MF_POPUP, (UINT_PTR)b, L"Kích cỡ");
     AppendMenuW(m, MF_SEPARATOR, 0, 0);
@@ -396,8 +390,7 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_COMMAND: {
         UINT id = LOWORD(wp);
-        if (id >= ID_COAT && id < ID_COAT + coats().size()) { be = -1; setReg(L"Be", coat = id - ID_COAT); }
-        else if (id >= ID_RONG && id < ID_RONG + BES.size()) { be = id - ID_RONG; setReg(L"Be", 1000 + BES[be].id); }
+        if (id >= ID_RONG && id < ID_RONG + BES.size()) { be = id - ID_RONG; setReg(L"Be", 1000 + BES[be].id); }
         else if (id >= ID_SIZE && id < ID_SIZE + 3) { setReg(L"Size", sizeIdx = id - ID_SIZE); ready = false; }
         else if (id == ID_ARROW) { setReg(L"KeepArrow", keepArrow = !keepArrow); applyCursors(); }
         else if (id == ID_HIDE) hidden = !hidden;
@@ -430,9 +423,8 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
         Sleep(400);                                    // chờ tiến trình canh của bản cũ trả con trỏ xong
     }
     GdiplusStartupInput gi; ULONG_PTR tok; if (GdiplusStartup(&tok, &gi, 0) != Ok) return 1;
-    DWORD chon = getReg(L"Be", 1000, 9999);             // từ 1000 là rồng, dưới là màu mèo
+    DWORD chon = getReg(L"Be", 1009, 9999); if (chon < 7) chon = 1100;   // bản cũ lưu màu mèo từ 0 đến 6
     for (size_t i = 0; i < BES.size(); i++) if (chon == 1000u + BES[i].id) be = (int)i;
-    if (chon < coats().size()) { be = -1; coat = chon; }
     sizeIdx = getReg(L"Size", 1, 2); keepArrow = getReg(L"KeepArrow", 0, 1);
     trayIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
 
@@ -460,6 +452,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
         if (FAILED(DwmFlush()) || clockNow() - t < .001) Sleep(6);
     }
 done:
-    catS.release(); ballS.release(); GdiplusShutdown(tok); CloseHandle(mtx);
+    catS.release(); ballS.release(); for (auto &x : bao.bong) for (auto &y : x) for (auto &z : y) z.reset();
+    GdiplusShutdown(tok); CloseHandle(mtx);
     return 0;
 }
