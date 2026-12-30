@@ -33,7 +33,7 @@ class MeoBong {
     float w[SO] = {}, di = 0, phi = 0, pha = 0, t = 0, chop = 2, yawR = 0, vR = 0, dapT = 0, ngang = 0, vNgang = 0, mat[2] = {}, bong = 1, nen_ = 0, vNen = 0, tocCu = 0;
     float lanGoc = 0, ngaGoc = 0, trai = 1; bool yen = false;
 
-    static Dang dung() { return {{0, 1.02f, -.72f}, {0, 1.08f, .42f}, {0, 1.70f, .98f}, {0, .02f, 0}, {{.23f, Y0, .50f}, {-.23f, Y0, .50f}, {.26f, Y0, -.76f}, {-.26f, Y0, -.76f}}, .02f, .95f, .14f, 0, 0, 0, 1}; }
+    static Dang dung() { return {{0, 1.08f, -.70f}, {0, 1.12f, .42f}, {0, 1.74f, .98f}, {0, .02f, 0}, {{.23f, Y0, .50f}, {-.23f, Y0, .50f}, {.26f, Y0, -.76f}, {-.26f, Y0, -.76f}}, .02f, .95f, .14f, 0, 0, 0, 1}; }
     static Dang ngoi() { return {{0, .58f, -.46f}, {0, 1.16f, .06f}, {0, 1.92f, .34f}, {0, .02f, 0}, {{.18f, Y0, .42f}, {-.18f, Y0, .42f}, {.44f, Y0, .10f}, {-.44f, Y0, .10f}}, .10f, -.35f, .08f, .5f, .36f, 0, 1}; }
     static Dang ngu() { return {{0, .52f, -.52f}, {0, .48f, .26f}, {.10f, .66f, .84f}, {.25f, .16f, .12f}, {{.34f, .13f, .88f}, {-.30f, .13f, .92f}, {.48f, .13f, -.06f}, {-.48f, .13f, -.06f}}, .16f, -.45f, .08f, .7f, .50f, .12f, 0}; }
     static Dang cuon() { return {{0, .74f, -.36f}, {0, .84f, .30f}, {0, .66f, .52f}, {0, 1.0f, 0}, {{.24f, .28f, .36f}, {-.24f, .28f, .36f}, {.30f, .20f, .10f}, {-.30f, .20f, .10f}}, .42f, -1.3f, -.42f, 0, 0, .5f, 0}; }
@@ -42,7 +42,7 @@ class MeoBong {
         Dang d = dung(); const float b = 2 * PI * u;
         for (int i = 0; i < 4; i++) {
             static const float LECH[4] = {.25f, .75f, 0, .5f}; float t = u + LECH[i]; t -= floorf(t);
-            const float A = .46f; float z, y = 0; if (t < .6f) z = A - 2 * A * t / .6f; else { float k = (t - .6f) / .4f; z = -A + 2 * A * smooth(k); y = .30f * sinf(PI * k); }
+            const float A = i < 2 ? .40f : .42f; float z, y = 0; if (t < .6f) z = A - 2 * A * t / .6f; else { float k = (t - .6f) / .4f; z = -A + 2 * A * smooth(k); y = .22f * sinf(PI * k); }
             d.chan[i].z += z; d.chan[i].y += y; d.chan[i].x *= .85f;
         }
         d.hong.y += .035f * sinf(2 * b); d.nguc.y += .035f * sinf(2 * b + 1.6f); d.hong.x = .05f * sinf(b); d.nguc.x = -.05f * sinf(b + .5f);
@@ -56,9 +56,9 @@ class MeoBong {
         d.dau = {0, d.nguc.y * .55f + .98f - .10f * duoi, d.nguc.z + .56f + .05f * duoi}; d.quay.y = .02f - .22f * chuc;
         for (int i = 0; i < 4; i++) {
             const bool truoc = i < 2; const float bam = truoc ? .30f : .34f, dau_ = truoc ? 1.46f : -.02f, cuoi = truoc ? .02f : -1.66f;
-            float t = u - (truoc ? .50f : .0f) - (i & 1 ? .055f : 0); t -= floorf(t); float z, y = 0;
-            if (t < bam) z = mix(dau_, cuoi, t / bam); else { float k = (t - bam) / (1 - bam); z = mix(cuoi, dau_, smooth(k)); y = (truoc ? .62f : .50f) * sinf(PI * powf(k, .8f)); }
-            d.chan[i] = {d.chan[i].x * .92f, Y0 + y, z};
+            float t = u - (truoc ? .50f : .0f) - (i & 1 ? (truoc ? .05f : .03f) : 0); t -= floorf(t); float z, y = 0;
+            if (t < bam) z = mix(dau_, cuoi, t / bam); else { float k = (t - bam) / (1 - bam); z = mix(cuoi, dau_, smooth(k)); y = truoc ? .62f * sinf(PI * powf(k, .8f)) : .40f * sinf(PI * powf(k, .7f)); }
+            d.chan[i] = {d.chan[i].x * (truoc ? .92f : .80f), Y0 + y, z};
         }
         d.dNgua = .22f + .34f * song(.70f); d.dCong = .10f * song(.95f); d.tai = .16f + .10f * duoi; return d;
     }
@@ -76,14 +76,16 @@ class MeoBong {
     static Khoi khoi(H2 a, H2 b, float r, float s) { return {a.x, a.y, b.x - a.x, b.y - a.y, std::max(1e-4f, (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)), r, s - r}; }
     static float cach(const Khoi &k, float x, float y) { x -= k.x; y -= k.y; float h = std::max(0.f, std::min(1.f, (x * k.dx + y * k.dy) / k.d2)); x -= k.dx * h; y -= k.dy * h; return sqrtf(x * x + y * y) - k.r - k.s * h; }
     static float hoa(float a, float b, float k) { float h = std::max(k - fabsf(a - b), 0.f) / k; return std::min(a, b) - h * h * k * .25f; }
-    Khoi than[8], chanK[4][3], duoiK[9], dauK[2], taiK[2]; float P = 1;
+    Khoi than[8], chanK[4][5], duoiK[9], dauK[2], taiK[2]; float P = 1;
+    float tronVo = 0, RB = 1; H2 tamB = {}; Khoi vet[40]; int nVet = 0; float mucVet = 0;             // cuộn tròn: quả cầu và các nếp tai, đuôi trên mặt cầu
     struct Mat { H2 c, u, v; float hien; } matK[2]; H2 mui; float hienMui = 0, moMat = 1;
     float hinh(float x, float y, float &dd) const {
+        const float cau = tronVo > 0 ? hypotf(x - tamB.x, y - tamB.y) - RB : 0; if (tronVo >= 1) return dd = cau;
         float d = 1e6f; for (const Khoi &k : than) d = std::min(d, cach(k, x, y));
-        float c = 1e6f; for (const auto &q : chanK) c = std::min(c, hoa(cach(q[0], x, y), hoa(cach(q[1], x, y), cach(q[2], x, y), .10f * P), .10f * P)); d = hoa(d, c, .20f * P);
+        float c = 1e6f; for (const auto &q : chanK) { float l = 1e6f; for (const Khoi &k : q) l = std::min(l, cach(k, x, y)); c = hoa(c, l, .10f * P); } d = hoa(d, c, .30f * P);
         float e = 1e6f; for (const Khoi &k : duoiK) e = std::min(e, cach(k, x, y)); d = hoa(d, e, .16f * P);
         dd = hoa(cach(dauK[0], x, y), cach(dauK[1], x, y), .22f * P); for (const Khoi &k : taiK) dd = hoa(dd, cach(k, x, y), .13f * P);
-        return hoa(d, dd, .16f * P);
+        d = hoa(d, dd, .16f * P); if (tronVo > 0) { d = mix(d, cau, tronVo); dd = mix(dd, cau, tronVo); } return d;
     }
     static float phu(float d) { return std::max(0.f, std::min(1.f, .5f - d)); }       // độ phủ của điểm ảnh, khử răng cưa
 public:
@@ -96,7 +98,7 @@ public:
         const float v = xoayTit ? 330 : dien >= 0 ? 0 : toc;
         theo(di, smooth((v - 6) / 60), 16); theo(phi, smooth((v - 95) / 130), v > 95 ? 13 : 9);
         // nhịp chân khớp với quãng đường đi được, nên bàn chân không trượt trên mặt đất
-        const float nhipDi = std::max(.8f, std::min(3.6f, v / 36)), nhipPhi = std::max(2.3f, std::min(4.9f, 1.5f + v / 260));
+        const float nhipDi = std::max(.8f, std::min(3.6f, v / 32)), nhipPhi = std::max(2.3f, std::min(4.9f, 1.5f + v / 260));
         pha += dt * mix(nhipDi, nhipPhi, phi); pha -= floorf(pha);
         const bool d = dien < 0; float den[SO] = {float(d && m.pose == SIT), float(d && m.pose == SLEEP), float(d && m.hit >= 0), float(dien == CHOANG), float(dien == NGAT || dien == NAM), float(dien == LAN)};
         static const float NHANH[SO] = {8, 3.2f, 26, 9, 12, 15}; yen = di < .004f; for (int i = 0; i < SO; i++) { theo(w[i], den[i], den[i] > 0 ? NHANH[i] : m.pose == STAND || i > 1 ? 14 : 4); yen = yen && fabsf(w[i] - den[i]) < .01f && (den[i] == 0 || i < 2); }
@@ -145,7 +147,13 @@ public:
                 auto bk = [](float u) { return (.455f - .075f * sinf(PI * u) - .02f * u); }; float a = i / 8.f, b = a + .125f; than[i] = khoi(diem(a), diem(b), bk(a) * P, bk(b) * P);
             }
             than[7] = khoi(ch(d.nguc), ch(d.dau + D * V3{0, -.22f, -.16f}), .40f * P, .40f * P);      // cổ
-            for (int i = 0; i < 4; i++) { chanK[i][0] = khoi(ch(vai[i]), ch(goi[i]), (i < 2 ? .22f : .31f) * P, .165f * P); chanK[i][1] = khoi(ch(goi[i]), ch(ban[i]), .165f * P, .125f * P); chanK[i][2] = khoi(ch(ban[i]), ch(ban[i] + V3{0, -.01f, .15f}), .14f * P, .13f * P); }
+            for (int i = 0; i < 4; i++) {                          // mỗi chân là một khối cong liền, thon dần từ đùi xuống bàn chân
+                const bool sau = i >= 2; const V3 g = goi[i] * .62f + (vai[i] + ban[i]) * .19f; auto cong_ = [&](float u) { return vai[i] * ((1 - u) * (1 - u)) + g * (2 * u * (1 - u)) + ban[i] * (u * u); };
+                auto bk = [&](float u) { return sau ? mix(.37f, .150f, powf(u, .80f)) : mix(.27f, .145f, powf(u, .85f)); };
+                for (int k = 0; k < 4; k++) chanK[i][k] = khoi(ch(cong_(k / 4.f)), ch(cong_((k + 1) / 4.f)), bk(k / 4.f) * P, bk((k + 1) / 4.f) * P);
+                V3 x = ban[i] - g; x = x * (1 / std::max(.01f, dai(x))); const float duoi = smooth((-x.z - .15f) / .5f), nhac = smooth((ban[i].y - Y0) / .3f);   // chân đang duỗi ra sau hoặc nhấc lên
+                const V3 mui_ = V3{0, -.02f, .13f} * (1 - std::max(duoi, nhac)) + x * (.10f * std::max(duoi, nhac)); chanK[i][4] = khoi(ch(ban[i]), ch(ban[i] + mui_), .148f * P, .132f * P);
+            }
             for (int i = 0; i < 9; i++) duoiK[i] = khoi(ch(du[i]), ch(du[i + 1]), (.125f - .005f * i) * P, (.12f - .005f * i) * P);
             auto dd = [&](V3 p) { return ch(d.dau + D * p); };
             dauK[0] = khoi(dd({-.17f, 0, 0}), dd({.17f, 0, 0}), .70f * P, .70f * P); dauK[1] = khoi(dd({-.10f, -.24f, .36f}), dd({.10f, -.24f, .36f}), .36f * P, .36f * P);
@@ -156,13 +164,26 @@ public:
             float y = -1e6f; auto xet = [&](const Khoi &k) { y = std::max(y, std::max(k.y + k.r, k.y + k.dy + k.r + k.s)); }; for (auto &k : than) xet(k); for (auto &q : chanK) for (auto &k : q) xet(k); for (auto &k : dauK) xet(k); for (auto &k : taiK) xet(k);
             doi = (y - (oy + 2 * s)) * cham; dung_();
         }
+        // cuộn: co người lại rồi thành quả cầu tròn vo, lăn trên mặt đất
+        tronVo = smooth((w[CUON_] - .20f) / .65f); if (tronVo > .995f) tronVo = 1;
+        RB = .98f * P; tamB = {ox, oy + 2 * s - RB}; nVet = 0; mucVet = std::max(0.f, 2 * tronVo - 1);
         // mắt, mũi
         const M3 MD = M * D; const auto nhin = [&](V3 n_) { V3 q = MD * n_; return q.z * cn + q.y * sn; };
         for (int i = 0; i < 2; i++) { const float b = i ? -1.f : 1.f; V3 n_ = {b * .47f, .04f, .88f}, c = {b * .37f, .03f, .62f}; H2 o = ch(d.dau + D * c), u = ch(d.dau + D * (c + V3{.88f, 0, -b * .47f})), v = ch(d.dau + D * (c + V3{0, 1, -.04f})); matK[i] = {o, {u.x - o.x, u.y - o.y}, {v.x - o.x, v.y - o.y}, std::max(0.f, std::min(1.f, (nhin(n_) - .10f) / .16f))}; }
         moMat = d.mo; mui = ch(d.dau + D * V3{0, -.17f, .74f}); hienMui = std::max(0.f, std::min(1.f, (nhin({0, 0, 1}) - .15f) / .2f));
+        if (tronVo > .5f) {                                        // mặt, tai, đuôi nằm trên mặt cầu và xoay theo cú lăn
+            auto len = [&](V3 n) { V3 q = M * (n * (.98f / dai(n))); return H2{tamB.x + q.x * P, tamB.y - (q.y * cn - q.z * sn) * P}; };
+            auto thay = [&](V3 n) { V3 q = M * (n * (1 / dai(n))); return q.z * cn + q.y * sn; };
+            auto ro = [&](V3 n) { return std::max(0.f, std::min(1.f, (thay(n) - .10f) / .16f)) * mucVet; };
+            for (int i = 0; i < 2; i++) { const float b = i ? -1.f : 1.f; const V3 n = {b * .40f, .12f, .90f}, e = {.90f, 0, -b * .40f}; H2 o = len(n); V3 u = M * e, v = M * V3{0, 1, -.12f}; matK[i] = {o, {u.x * P * 1.25f, -(u.y * cn - u.z * sn) * P * 1.25f}, {v.x * P * 1.25f, -(v.y * cn - v.z * sn) * P * 1.25f}, ro(n)}; }
+            mui = len({0, -.06f, 1}); hienMui = ro({0, -.06f, 1});
+            auto net = [&](V3 a, V3 b) { if (nVet < 40 && std::min(thay(a), thay(b)) > .04f) vet[nVet++] = khoi(len(a), len(b), .024f * P, .024f * P); };
+            for (int i = 0; i < 2; i++) { const float b = i ? -1.f : 1.f; const V3 q[4] = {{b * .22f, .62f, .74f}, {b * .50f, 1.0f, .34f}, {b * .66f, .74f, .30f}, {b * .74f, .42f, .52f}}; for (int k = 0; k < 3; k++) for (int h = 0; h < 3; h++) net(q[k] * (1 - h / 3.f) + q[k + 1] * (h / 3.f), q[k] * (1 - (h + 1) / 3.f) + q[k + 1] * ((h + 1) / 3.f)); }
+            for (int k = 0; k < 18; k++) { auto du_ = [](float u) { float a = -2.75f + u * 2.2f; return V3{.34f * sinf(u * 2.6f) + .12f, sinf(a), cosf(a)}; }; net(du_(k / 18.f), du_((k + 1) / 18.f)); }
+        } else { const float an = 1 - std::min(1.f, tronVo * 2); for (Mat &m : matK) m.hien *= an; hienMui *= an; }
 
         // ---- bóng đổ trên mặt đất, dài theo thân ----
-        { float cao = 0; for (int i = 0; i < 4; i++) cao += std::max(0.f, ban[i].y - Y0); cao = std::min(1.f, cao * .5f) * phi * di; const float rx = (30 + 12 * fabsf(sinf(yawR)) - 6 * cao) * s, ry = 7.5f * s, dam = .32f - .09f * cao;
+        { float cao = 0; for (int i = 0; i < 4; i++) cao += std::max(0.f, ban[i].y - Y0); cao = std::min(1.f, cao * .5f) * phi * di; const float rx = mix(30 + 12 * fabsf(sinf(yawR)) - 6 * cao, 27, tronVo) * s, ry = 7.5f * s, dam = .32f - .09f * cao;
           for (int y = std::max(0, int(oy - ry)); y < std::min(H, int(oy + ry + 1)); y++) for (int x = std::max(0, int(ox - rx)); x < std::min(W, int(ox + rx + 1)); x++) { float a = (x + .5f - ox) / rx, b = (y + .5f - oy) / ry, k = a * a + b * b; if (k >= 1) continue; DWORD sh = DWORD(255 * dam * (1 - k) * (1 - k * .4f)); px[y * W + x] = sh << 24 | (sh * 24 / 255) << 16 | (sh * 18 / 255) << 8 | sh * 40 / 255; } }
 
         // ---- tô: xét theo ô 8x8, chỉ tính kỹ chỗ có mép ----
@@ -175,6 +196,7 @@ public:
                 const float X = x + .5f, Y = y + .5f; float dau_ = 0; const float k = dac ? -9 : hinh(X, Y, dau_); if (k > vien + .5f) continue;
                 DWORD &o = px[y * W + x]; if (k > -.5f) de(o, 255, 252, 246, phu(k - vien)); const float a = phu(k); if (a <= 0) continue;
                 de(o, 14, 13, 18, a); if (dac) hinh(X, Y, dau_);
+                if (nVet) { float v = 1e6f; for (int i = 0; i < nVet; i++) v = std::min(v, cach(vet[i], X, Y)); v = phu(v) * a * mucVet; if (v > 0) de(o, 92, 88, 108, v); }
                 if (dau_ < .5f) mat_(o, X, Y, a, de);
             }
         }
