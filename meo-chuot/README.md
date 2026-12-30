@@ -28,7 +28,7 @@
 ## Biên dịch
 Trên Linux: cài `g++-mingw-w64-x86-64` rồi chạy `./build.sh`, được file `MeoChuot.exe`. Bản chỉ có mèo đen: `./build.sh MeoDen.exe meo`.
 
-Trên máy Mac: `mac/build.sh <thư mục ra>`; `mac/thu.sh` chạy thử và chụp màn hình. GitHub Actions tự làm cả hai mỗi khi mã trên nhánh thay đổi.
+Trên máy Mac: `mac/build.sh <thư mục ra>` (thêm `meo` để được bản chỉ có mèo, `MeoDen.app`); `mac/thu.sh` chạy thử và chụp màn hình. GitHub Actions tự làm cả hai mỗi khi mã trên nhánh thay đổi.
 
 `dong.h` là chuyển động dùng chung; `main.cpp` là phần Windows (chuột, con trỏ, khay hệ thống); `mac/app.mm` và `mac/loi.cpp` là phần macOS, `mac/nen/` vẽ lại các hàm GDI+ bằng CoreGraphics; `rong.h` nạp và phát khung hình, vẽ các chiêu; `draw.h` vẽ quả bóng.
 

@@ -93,7 +93,7 @@ void macHinh(int lop, const uint32_t *px, int w, int h, int x, int y, uint8_t al
     NSMenu *a = [NSMenu new], *b = [NSMenu new]; NSArray *co = @[@"Nhỏ", @"Vừa", @"To"];
     for (int i = 0; i < beSo(); i++) { const wchar_t *t = beTen(i); them(a, [[NSString alloc] initWithBytes:t length:wcslen(t) * sizeof(wchar_t) encoding:NSUTF32LittleEndianStringEncoding], @selector(doiBe:), i == beChon(), i); }
     for (int i = 0; i < 3; i++) them(b, co[i], @selector(doiCo:), i == beCo(), i);
-    [m addItemWithTitle:@"Chọn bé" action:nil keyEquivalent:@""].submenu = a; [m addItemWithTitle:@"Kích cỡ" action:nil keyEquivalent:@""].submenu = b;
+    if (beSo() > 1) [m addItemWithTitle:@"Chọn bé" action:nil keyEquivalent:@""].submenu = a; [m addItemWithTitle:@"Kích cỡ" action:nil keyEquivalent:@""].submenu = b;
     [m addItem:NSMenuItem.separatorItem];
     if (@available(macOS 13.0, *)) them(m, @"Tự chạy khi mở máy", @selector(doiTuChay:), SMAppService.mainAppService.status == SMAppServiceStatusEnabled, 0);
     them(m, @"Ẩn bé, chỉ để bóng (nháy chuột phải 3 lần)", @selector(doiAn:), beAn(), 0);
@@ -108,8 +108,8 @@ static OSStatus phimTat(EventHandlerCallRef, EventRef e, void *app) {
     return noErr;
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)_ {
-    // mở bản mới khi bản cũ còn chạy: bản cũ tự thoát
-    for (NSRunningApplication *r in [NSRunningApplication runningApplicationsWithBundleIdentifier:NSBundle.mainBundle.bundleIdentifier]) if (r.processIdentifier != getpid()) [r terminate];
+    // mở bản khác (bản mới, bản 3 bé hoặc bản chỉ có mèo) khi còn bản đang chạy: bản đang chạy tự thoát
+    for (NSString *ma in @[@"vn.meochuot.app", @"vn.meochuot.meoden"]) for (NSRunningApplication *r in [NSRunningApplication runningApplicationsWithBundleIdentifier:ma]) if (r.processIdentifier != getpid()) [r terminate];
     giuSuc = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep reason:@"Bé đang chơi"];   // để macOS không làm chậm nhịp
     NSUserDefaults *u = NSUserDefaults.standardUserDefaults; [u registerDefaults:@{@"Be": @9, @"Size": @1}];
     beBatDau([NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"khung"].fileSystemRepresentation, (int)[u integerForKey:@"Be"], (int)[u integerForKey:@"Size"]);
@@ -127,7 +127,7 @@ static OSStatus phimTat(EventHandlerCallRef, EventRef e, void *app) {
     [self dungMan];
     if (![u boolForKey:@"DaChao"]) {
         [u setBool:YES forKey:@"DaChao"];
-        NSAlert *a = [NSAlert new]; a.messageText = @"Bé đã ra chơi!"; a.informativeText = @"Bấm vào biểu tượng mèo trên thanh menu (góc trên bên phải) để đổi bé, đổi cỡ.\n\nTắt hẳn: Control + Option + Q."; [NSApp activateIgnoringOtherApps:YES]; [a runModal];
+        NSAlert *a = [NSAlert new]; a.messageText = beSo() > 1 ? @"Bé đã ra chơi!" : @"Mèo đã ra chơi!"; a.informativeText = [NSString stringWithFormat:@"Bấm vào biểu tượng mèo trên thanh menu (góc trên bên phải) để %@.\n\nTắt hẳn: Control + Option + Q.", beSo() > 1 ? @"đổi bé, đổi cỡ" : @"đổi cỡ"]; [NSApp activateIgnoringOtherApps:YES]; [a runModal];
     }
 }
 @end
