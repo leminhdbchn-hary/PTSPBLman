@@ -250,7 +250,7 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_COMMAND: {
         UINT id = LOWORD(wp);
-        if (id >= ID_COAT && id < ID_COAT + coats().size()) setReg(L"Coat", coat = id - ID_COAT);
+        if (id >= ID_COAT && id < ID_COAT + coats().size()) setReg(L"Look", coat = id - ID_COAT);
         else if (id >= ID_SIZE && id < ID_SIZE + 3) { setReg(L"Size", sizeIdx = id - ID_SIZE); ready = false; }
         else if (id == ID_ARROW) { setReg(L"KeepArrow", keepArrow = !keepArrow); applyCursors(); }
         else if (id == ID_AUTO) toggleAuto();
@@ -276,7 +276,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
         return 0;
     }
     GdiplusStartupInput gi; ULONG_PTR tok; if (GdiplusStartup(&tok, &gi, 0) != Ok) return 1;
-    coat = getReg(L"Coat", 0, (DWORD)coats().size() - 1); sizeIdx = getReg(L"Size", 1, 2); keepArrow = getReg(L"KeepArrow", 0, 1);
+    coat = getReg(L"Look", 0, (DWORD)coats().size() - 1); sizeIdx = getReg(L"Size", 1, 2); keepArrow = getReg(L"KeepArrow", 0, 1);
     trayIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
 
     WNDCLASSW wc = {}; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"MeoChuot"; RegisterClassW(&wc);

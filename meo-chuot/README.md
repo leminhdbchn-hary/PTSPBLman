@@ -11,7 +11,7 @@
 | Để yên | Ngồi, sau 6 giây thì ngủ |
 
 - Chấm nhỏ giữa quả bóng là đúng điểm bấm. Chấm vàng nghĩa là đang ở trên liên kết.
-- Bấm chuột phải vào biểu tượng mèo ở khay hệ thống để đổi màu lông (6 màu), kích cỡ, giữ mũi tên gốc, tự chạy khi mở máy hoặc thoát.
+- Bấm chuột phải vào biểu tượng mèo ở khay hệ thống để đổi màu lông (7 kiểu), kích cỡ, giữ mũi tên gốc, tự chạy khi mở máy hoặc thoát.
 - **Ctrl+Alt+M**: cho mèo nghỉ / gọi mèo ra lại.
 - Không dùng mạng. Cài đặt lưu ở `HKEY_CURRENT_USER\Software\MeoChuot`.
 

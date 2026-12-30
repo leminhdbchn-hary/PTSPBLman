@@ -25,11 +25,12 @@ struct Coat {
 inline Color C(unsigned rgb) { return Color(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
 inline const std::vector<Coat> &coats() {
     static const std::vector<Coat> v = {
+        {L"Đen tối giản", C(0x0E0D12), C(0x4B4955), C(0xFBF8F1), C(0x0E0D12), C(0x0E0D12), C(0xF4B93A), false, false},  // vẽ bằng Sleek
         {L"Mướp cam",  C(0xFFB765), C(0xEE8F3C), C(0xFFF6E8), C(0xFFB765), C(0x6B3F2A), C(0x3A2420), true, false},
         {L"Tam thể",   C(0xFFF8EE), C(0x5A4A48), C(0xFFFFFF), C(0xF5A552), C(0x5E4038), C(0x3A2420), false, true},
         {L"Trắng",     C(0xFFFDF9), C(0xEFE3DA), C(0xFFFFFF), C(0xFFFDF9), C(0x7A6560), C(0x3B6EA8), false, false},
         {L"Xám",       C(0xB4BDCB), C(0x8791A5), C(0xF6F8FB), C(0xB4BDCB), C(0x454B5C), C(0x2C3040), true, false},
-        {L"Đen",       C(0x4A4652), C(0x35323C), C(0x6A6574), C(0x4A4652), C(0x211F27), C(0xF2C14E), false, false},
+        {L"Đen mắt to", C(0x4A4652), C(0x35323C), C(0x6A6574), C(0x4A4652), C(0x211F27), C(0xF2C14E), false, false},
         {L"Xiêm",      C(0xF8E9D6), C(0x8A6A5B), C(0xFFF8EE), C(0x8A6A5B), C(0x573F38), C(0x3E86C4), false, false},
     };
     return v;
@@ -92,6 +93,20 @@ inline Path tailPath(const PointF *b, float r0, float r1, float from = 0) {
     Path p(new GraphicsPath(FillModeWinding));
     p->AddPolygon(L.data(), (INT)L.size());
     return p;
+}
+
+inline void snore(Graphics &g, float t) {
+    for (int i = 0; i < 3; i++) {
+        float p = fmodf(t * .35f + i / 3.f, 1), z = 3 + 4 * p, x = 30 + 14 * p + 2 * sinf(p * 9), y = -44 - 34 * p;
+        BYTE a = BYTE(255 * sinf(PI * p));
+        PointF v[4] = {{x - z, y - z}, {x + z, y - z}, {x - z, y + z}, {x + z, y + z}};
+        // giữ chữ Z không bị lật khi mèo quay sang trái
+        Matrix m; g.GetTransform(&m); REAL e[6]; m.GetElements(e);
+        if (e[0] < 0) for (auto &q : v) q.X = 2 * x - q.X;
+        Pen o(Color(a, 255, 255, 255), 4.4f), q(Color(a, 92, 120, 190), 2.2f);
+        o.SetLineJoin(LineJoinRound); q.SetLineJoin(LineJoinRound);
+        g.DrawLines(&o, v, 4); g.DrawLines(&q, v, 4);
+    }
 }
 
 struct Cat {
@@ -266,18 +281,7 @@ struct Cat {
         bodyMarks(b, -14, -27 - br);
         head(1, -22 - br * .5f, 5, 0);
         tail({-29, -9}, {-34, -1}, {-16, -2}, {0, -5});
-        if (halo) return;
-        for (int i = 0; i < 3; i++) {
-            float p = fmodf(s.t * .35f + i / 3.f, 1), z = 3 + 4 * p, x = 30 + 14 * p + 2 * sinf(p * 9), y = -44 - 34 * p;
-            BYTE a = BYTE(255 * sinf(PI * p));
-            PointF v[4] = {{x - z, y - z}, {x + z, y - z}, {x - z, y + z}, {x + z, y + z}};
-            // giữ chữ Z không bị lật khi mèo quay sang trái
-            Matrix m; g.GetTransform(&m); REAL e[6]; m.GetElements(e);
-            if (e[0] < 0) for (auto &q : v) q.X = 2 * x - q.X;
-            Pen o(Color(a, 255, 255, 255), 4.4f), q(Color(a, 92, 120, 190), 2.2f);
-            o.SetLineJoin(LineJoinRound); q.SetLineJoin(LineJoinRound);
-            g.DrawLines(&o, v, 4); g.DrawLines(&q, v, 4);
-        }
+        if (!halo) snore(g, s.t);
     }
     void roll() {
         GraphicsState st = g.Save();
@@ -298,6 +302,113 @@ struct Cat {
     }
 };
 
+// Mèo đen tối giản: bóng đen liền khối, viền trắng dày kiểu nhãn dán, mắt vàng.
+struct Sleek {
+    Graphics &g; const CatState &s; bool halo;
+    Color ink, soft, gold;
+    Sleek(Graphics &g_, const CatState &s_, bool h) : g(g_), s(s_), halo(h), ink(coats()[0].base), soft(coats()[0].dark), gold(coats()[0].iris) {}
+
+    void part(const Path &p) {
+        if (halo) { Pen o(coats()[0].light, 9); o.SetLineJoin(LineJoinRound); g.DrawPath(&o, p.get()); }
+        else { SolidBrush b(ink); g.FillPath(&b, p.get()); }
+    }
+    void line(std::vector<PointF> v, Color c, float w) {
+        if (halo) return;
+        Pen p(c, w); p.SetStartCap(LineCapRound); p.SetEndCap(LineCapRound);
+        g.DrawCurve(&p, v.data(), (INT)v.size(), 0.6f);
+    }
+    void dot(float x, float y, float rx, float ry, Color c) { if (!halo) { SolidBrush b(c); g.FillEllipse(&b, x - rx, y - ry, 2 * rx, 2 * ry); } }
+    void leg(float x1, float y1, float x2, float y2, float r = 4.6f) {
+        part(capsule(x1, y1, x2, y2, r)); part(ell(x2 + 1.5f, y2 + .6f, r + 1.2f, r - .4f));
+    }
+    void tail(PointF a, PointF b, PointF d, PointF e) { PointF p[4] = {a, b, d, e}; part(tailPath(p, 5, 2.6f)); }
+    void head(float x, float y, float rot, int eyes) {     // eyes: 0 ngủ, 1 mở, 2 cười tít
+        GraphicsState st = g.Save();
+        g.TranslateTransform(x, y); g.RotateTransform(rot);
+        float tw = sinf(s.t * 1.7f) > 0.96f ? 2.f : 0;
+        const PointF v[] = {{-19, 2},
+            {-21, -12}, {-21, -24}, {-19, -34 - tw}, {-18, -38 - tw}, {-14, -38 - tw}, {-12, -35 - tw},   // tai sau
+            {-9, -29}, {-7, -19}, {-2, -18}, {0, -17.5f}, {3, -17.5f}, {5, -18},
+            {9, -19}, {11, -28}, {14, -33}, {16, -36}, {19, -35}, {19.5f, -31},                           // tai trước
+            {21, -21}, {21, -10}, {21, 1},
+            {21, 11}, {12, 16}, {2, 16}, {-10, 16}, {-18, 11}, {-19, 2}};
+        Path p(new GraphicsPath); p->AddBeziers(v, sizeof v / sizeof *v); p->CloseFigure();
+        part(p);
+        const float ex[2] = {-2, 13}, rx[2] = {5.4f, 4.3f};
+        for (int i = 0; i < 2; i++) {
+            float w = rx[i];
+            if (eyes == 0) line({{ex[i] - w, 0}, {ex[i], 3}, {ex[i] + w, 0}}, gold, 2);
+            else if (eyes == 2) line({{ex[i] - w, 2.5f}, {ex[i], -2.5f}, {ex[i] + w, 2.5f}}, gold, 2.2f);
+            else {
+                dot(ex[i], 0, w, 6, gold);
+                dot(ex[i] + .8f, .2f, w * .6f, 4.2f, ink);
+                dot(ex[i] + 1.8f, -1.9f, 1.2f, 1.4f, Color(255, 255, 255, 255));
+            }
+        }
+        dot(7, 7.2f, 1.7f, 1.1f, C(0xE98A93));
+        g.Restore(st);
+    }
+    void collar(float x, float y, float rot) {
+        if (halo) return;
+        GraphicsState st = g.Save(); g.TranslateTransform(x, y); g.RotateTransform(rot);
+        line({{-10, -2}, {0, 1.5f}, {10, -2}}, C(0xE5484D), 3);
+        dot(2, 3.6f, 2.9f, 2.9f, gold); dot(2, 4.6f, .8f, .9f, ink);
+        g.Restore(st);
+    }
+    void stand() {
+        float w = s.run, k = s.gait, bob = -fabsf(sinf(k)) * 4 * w, wag = sinf(s.t * (3 + 7 * w)) * (3 + 3 * w);
+        bool hitting = s.hit >= 0;
+        tail({-25, -24 + bob}, {-37, -34 + bob}, {-30 - 10 * w, -52 + bob}, {-35 - 12 * w + wag, -72 + 12 * w + bob});
+        auto step = [&](float x, float ph) {
+            leg(x, -18 + bob, x + sinf(k + ph) * 12 * w, -4.2f - w * 8 * (std::max)(0.f, cosf(k + ph)));
+        };
+        step(-15, PI + .4f); step(13, .4f); step(-24, 0);
+        if (!hitting) step(4, PI);
+        part(blob({{-30, -20 + bob}, {-24, -31 + bob}, {-6, -32 + bob}, {12, -36 + bob}, {18, -24 + bob}, {10, -13 + bob}, {-8, -13 + bob}, {-23, -11 + bob}}, .55f));
+        line({{-17, -25 + bob}, {-13, -18 + bob}, {-18, -12 + bob}}, soft, 1.3f);
+        float look = hitting ? 7 * sinf(PI * (std::min)(1.f, s.hit * 1.6f)) : -4 * w;
+        head(15, -46 + bob, look, 1);
+        collar(14, -30 + bob, -6);
+        if (hitting) {
+            float x, y; Cat::pawAt(s.hit, x, y);
+            leg(10, -22, x - 1, y, 4.8f);
+            line({{8, -26.5f}, {(8 + x) / 2, (y - 28) / 2 - .5f}}, soft, 1.2f);
+        }
+    }
+    void sit() {
+        float br = sinf(s.t * 2.2f) * .6f, wag = sinf(s.t * 2) * 4;
+        tail({-17, -6}, {-34, -1}, {-42, -4}, {-49, -13 + wag});
+        part(blob({{-23, -9}, {-19, -24}, {-7, -38 - br}, {10, -40 - br}, {17, -22}, {15, -3}, {-2, -1}, {-19, -1}}, .5f));
+        leg(12, -18, 12, -4.2f); leg(4, -18, 3.5f, -4.2f);
+        line({{8.5f, -15}, {8.3f, -4}}, soft, 1.2f);
+        line({{-15, -4}, {-13, -13}, {-4, -14}}, soft, 1.3f);
+        head(8, -50 - br, sinf(s.t * .9f) * 3, fmodf(s.t, 3.7f) < .14f ? 0 : 1);
+        collar(7, -34 - br, -2);
+    }
+    void sleep() {
+        float br = sinf(s.t * 1.8f) * 1.3f;
+        part(blob({{-34, -9}, {-26, -23 - br}, {-8, -28 - br}, {12, -22 - br}, {20, -9}, {12, -1}, {-22, -1}}, .55f));
+        head(2, -18 - br * .5f, 6, 0);
+        tail({-29, -9}, {-34, 0}, {-16, -1}, {4, -4});
+        line({{-28, -6}, {-15, -6.5f}, {2, -7.5f}}, soft, 1.2f);
+        if (!halo) snore(g, s.t);
+    }
+    void roll() {
+        GraphicsState st = g.Save();
+        g.TranslateTransform(-9, -29); g.RotateTransform(s.roll);
+        part(ell(0, 0, 25, 25));
+        g.ScaleTransform(.84f, .84f);
+        head(-1, -6, 0, 2);
+        tail({-27, 6}, {-30, 27}, {-8, 33}, {8, 26});
+        leg(25, 6, 14, 20);
+        line({{-22, 10}, {-14, 21}, {4, 21}}, soft, 1.3f); line({{20, 7}, {11, 15}}, soft, 1.3f);
+        g.Restore(st);
+    }
+    void draw() {
+        switch (s.pose) { case STAND: stand(); break; case SIT: sit(); break; case SLEEP: sleep(); break; case ROLL: roll(); }
+    }
+};
+
 inline void quality(Graphics &g) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
@@ -310,8 +421,9 @@ inline void drawCat(Graphics &g, const CatState &s, float scale, bool left) {
     SolidBrush sh(Color(38, 40, 30, 50));
     float sw = s.pose == STAND ? 30 : 33;
     g.FillEllipse(&sh, -5 - sw, -3.f, 2 * sw, 7.f);
-    Cat(g, s, true).draw();
-    Cat(g, s, false).draw();
+    for (bool halo : {true, false}) {
+        if (s.coat == 0) Sleek(g, s, halo).draw(); else Cat(g, s, halo).draw();
+    }
     g.Restore(st);
 }
 // squash: 0 bình thường .. 1 bẹp hết; hop: độ nảy lên
