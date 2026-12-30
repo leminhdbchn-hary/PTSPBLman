@@ -195,7 +195,7 @@ public:
             float lk[5][5], ld[5][5]; if (thua) for (int j = 0; j < 5; j++) for (int i = 0; i < 5; i++) lk[j][i] = hinh(bx + i * 2 + .5f, by + j * 2 + .5f, ld[j][i]);
             auto xem = [&](int x, int y, float &d_) {              // hình to: tính cách một điểm rồi nội suy, nhanh gấp đôi mà mắt không phân biệt được
                 if (!thua) return hinh(x + .5f, y + .5f, d_);
-                const int i = (x - bx) >> 1, j = (y - by) >> 1; const float u = (x - bx & 1) * .5f, v = (y - by & 1) * .5f; auto nn = [&](const float (*q)[5]) { return mix(mix(q[j][i], q[j][i + (u > 0)], u), mix(q[j + (v > 0)][i], q[j + (v > 0)][i + (u > 0)], u), v); };
+                const int i = (x - bx) >> 1, j = (y - by) >> 1; const float u = ((x - bx) & 1) * .5f, v = ((y - by) & 1) * .5f; auto nn = [&](const float (*q)[5]) { return mix(mix(q[j][i], q[j][i + (u > 0)], u), mix(q[j + (v > 0)][i], q[j + (v > 0)][i + (u > 0)], u), v); };
                 d_ = nn(ld); return nn(lk);
             };
             for (int y = by; y < std::min(H, by + O); y++) for (int x = bx; x < std::min(W, bx + O); x++) {
