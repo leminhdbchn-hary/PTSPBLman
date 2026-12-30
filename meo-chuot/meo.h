@@ -30,7 +30,7 @@ inline Dang tron(const Dang &a, const Dang &b, float t) { Dang r; const float *p
 class MeoBong {
     static constexpr float DV = 23.5f, NGHIENG = .27f, Y0 = .14f, DAI_CHAN = .56f;             // Y0: tâm bàn chân cách đất
     enum { NGOI_, NGU_, DAP_, CHOANG_, NGA_, CUON_, SO };
-    float w[SO] = {}, di = 0, phi = 0, pha = 0, t = 0, chop = 2, yawR = 0, vR = 0, dapT = 0, ngang = 0, vNgang = 0, mat[2] = {}, bong = 1, nen_ = 0, vNen = 0, tocCu = 0;
+    float w[SO] = {}, di = 0, phi = 0, pha = 0, t = 0, chop = 2, yawR = 0, vR = 0, dapT = 0, ngang = 0, vNgang = 0, mat[2] = {}, nen_ = 0, vNen = 0, tocCu = 0;
     float lanGoc = 0, ngaGoc = 0, trai = 1; bool yen = false;
 
     static Dang dung() { return {{0, 1.08f, -.70f}, {0, 1.12f, .42f}, {0, 1.74f, .98f}, {0, .02f, 0}, {{.23f, Y0, .50f}, {-.23f, Y0, .50f}, {.26f, Y0, -.76f}, {-.26f, Y0, -.76f}}, .02f, .95f, .14f, 0, 0, 0, 1}; }
