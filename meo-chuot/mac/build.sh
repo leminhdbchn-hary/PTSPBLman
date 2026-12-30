@@ -1,8 +1,8 @@
 #!/bin/sh
 # Dựng MeoChuot.app (chip Apple và Intel) trên máy Mac có Xcode Command Line Tools: ./build.sh [thư mục ra]
 set -e
-cd "$(dirname "$0")"
-out="${1:-.}/MeoChuot.app"; tmp="$(mktemp -d)"
+ra="${1:-$(dirname "$0")}"; mkdir -p "$ra"; out="$(cd "$ra" && pwd)/MeoChuot.app"
+cd "$(dirname "$0")"; tmp="$(mktemp -d)"
 rm -rf "$out"; mkdir -p "$out/Contents/MacOS" "$out/Contents/Resources/khung" "$tmp/meo.iconset"
 for a in arm64 x86_64; do (
   mkdir "$tmp/$a"; co="-arch $a -mmacosx-version-min=11.0 -O2"
