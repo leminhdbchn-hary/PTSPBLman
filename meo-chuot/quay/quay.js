@@ -38,10 +38,19 @@ function noi(ds,n){const k=ds.length-n;for(let i=0;i<k;i++){const a=ds[i].data,b
 const yen=(tu,mat,giay)=>{d.chop=99;d.diTo=d.chayTo=0;d.tuThe(tu);d.bieuCam(mat);for(let i=0;i<giay*60;i++)d.update(1/60);};
 const vong=(n,fps)=>{const ds=[];for(let i=0;i<n+Math.ceil(n/6);i++){ds.push(chup());buoc(1/fps);}return noi(ds,n);};
 const thang=(n,fps)=>{const ds=[];for(let i=0;i<n;i++){ds.push(chup());buoc(1/fps);}return ds;};
-const GOC=25,truc=new T.Group();s.add(truc);
+const GOC=37,truc=new T.Group();s.add(truc);
 function quanh(){const p=d.g.position.clone(),ds=[];s.remove(d.g);truc.add(d.g);
   for(let i=0;i<GOC;i++){const y=i/(GOC-1)*PI;truc.quaternion.setFromAxisAngle(V(0,1,0),y-YAW);truc.position.copy(p).sub(p.clone().applyQuaternion(truc.quaternion));truc.updateMatrixWorld(true);NX=-4*Math.min(1,Math.sin(y)/Math.sin(YAW));ds.push(chup());}
   truc.remove(d.g);s.add(d.g);NX=-4;return ds;}
+// hạ hình cho chạm đất
+const chamDat=im=>{let y1=0;for(let y=H-1;y>0&&!y1;y--)for(let x=0;x<W;x++)if(im.data[(y*W+x)*4+3]>90){y1=y;break;}
+  const dy=OY-y1,k=new ImageData(W,H);for(let y=0;y<H;y++){const t=y-dy;if(t>=0&&t<H)k.data.set(im.data.subarray(t*W*4,(t+1)*W*4),y*W*4);}return k;};
+// nghiêng cả bé quanh gốc chân: lan = độ lật ngang, gat = độ gật
+const chupNghieng=(lan,gat,ngoanh=0)=>{s.remove(d.g);truc.add(d.g);const f=V(Math.sin(YAW),0,Math.cos(YAW)),n=V(Math.cos(YAW),0,-Math.sin(YAW)),p0=d.g.position.clone();
+  truc.quaternion.setFromAxisAngle(f,lan).multiply(new T.Quaternion().setFromAxisAngle(n,gat));truc.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(V(0,1,0),ngoanh));truc.position.set(-1.15*Math.sin(Math.abs(lan))*(ngoanh?1:0),Math.max(0,Math.abs(lan)-.3)*.9,0);truc.updateMatrixWorld(true);
+  const im=chup();truc.remove(d.g);s.add(d.g);truc.position.set(0,0,0);truc.quaternion.identity();return im;};
+const NET_CHOANG={mo:.62,doc:.95,tai:.7,xoe:.9,pu:.05,cuoi:-.2,nuoc:0},NET_NGAT={mo:0,doc:.4,tai:.6,xoe:1,pu:.1,cuoi:0,nuoc:0};
+const LOANG={hy:1.02,hz:-.80,p:[.02,.04,.05,.06,.10],ft:[.56,.50,0],fs:[.60,-.60,0],d:[-.2,.1,.3],bend:0,canh:.55},NGAT={hy:1.10,hz:-.78,p:[-.05,-.05,-.02,.10,.12],ft:[.42,.80,.75],fs:[.46,-.55,.8],d:[-.1,.2,.2],bend:0,canh:.2};
 window.quay=(ten,n)=>{
   if(ten==='dung'){yen('dung','thuong',3);return thang(n,10);}
   if(ten==='ngoi'){yen('ngoi','thuong',3);const ds=[];for(let i=0;i<n;i++){ds.push(chup());d.chop=i===Math.round(n*.62)?0:99;buoc(1/9);}return ds;}
@@ -71,12 +80,15 @@ window.quay=(ten,n)=>{
     for(let i=0;i<240;i++)qua(1/60);const v0=d.voT;qua(1/60);const nhip=(d.voT-v0)*60;d.voT=0;for(let i=0;i<n*3;i++)qua(1/n/nhip);d.voT=0;
     for(let i=0;i<n;i++){canh(i/n*2*PI);ds.push(...quanh());qua(1/n/nhip);}
     d.canh.forEach((c,i)=>{c.g.scale.setScalar(co[i][0]);c.g.position.copy(co[i][1]);});d.g.position.y=0;d.dY=[];d.legs.forEach(l=>{l.w=l.sw=undefined;});return ds;}
-  if(ten==='lan'){d.dY=[];d.tuThe('lan');d.bieuCam('ve');d.to={hy:.62,hz:-.42,p:[-.15,.15,.45,.62,.60],ft:[.30,.50,.6],fs:[.50,.22,-1.0],d:[-.1,.0,.98],bend:.22,canh:1};d.vayS=.2;d.vay=.2;d.nhanh=8;d.chop=99;for(let i=0;i<200;i++)d.update(1/60);
-    const g=new T.Group(),ds=[],C=V(0,1.62,.62).applyAxisAngle(V(0,1,0),YAW),ax=V(1,0,0).applyAxisAngle(V(0,1,0),YAW).lerp(V(0,0,-1),.6).normalize();s.remove(d.g);g.add(d.g);s.add(g);
-    for(let i=0;i<n;i++){const q=new T.Quaternion().setFromAxisAngle(ax,i/n*2*PI);g.quaternion.copy(q);g.position.copy(C).sub(C.clone().applyQuaternion(q)).add(V(-C.x,.75,0));g.updateMatrixWorld(true);
-      const im=chup();let y1=0;for(let y=H-1;y>0&&!y1;y--)for(let x=0;x<W;x++)if(im.data[(y*W+x)*4+3]>90){y1=y;break;}   // hạ cho chạm đất
-      const dy=OY-y1,k=new ImageData(W,H);for(let y=0;y<H;y++){const t=y-dy;if(t>=0&&t<H)k.data.set(im.data.subarray(t*W*4,(t+1)*W*4),y*W*4);}ds.push(k);}
-    g.remove(d.g);s.remove(g);s.add(d.g);d.dY=[];d.vay=1;yen('dung','thuong',1);return ds;}
+  const ta=(tu,net,giay)=>{d.tuThe('dap',9);d.to=tu;d.nTo=net;for(let i=0;i<giay*60;i++){d.chop=99;d.update(1/60);}};
+  if(ten==='choang'){ta(LOANG,NET_CHOANG,2);d.cuChi('keu',60);ta(LOANG,NET_CHOANG,.6);const ds=[];   // loạng choạng, đầu xoay vòng
+    for(let i=0;i<n;i++){const t=i/n*2*PI;d.to={...LOANG,p:[.02,.04,.05,.06+.10*Math.sin(t),.10+.18*Math.sin(t)]};for(let q=0;q<4;q++){d.chop=99;d.update(1.1/n/4);}ds.push(chamDat(chupNghieng(.17*Math.cos(t),.07*Math.sin(t))));}
+    return ds;}
+  if(ten==='ngat'||ten==='nam'){ta(LOANG,NET_CHOANG,2);d.cuChi('keu',60);ta(LOANG,NET_CHOANG,.6);const ds=[],G=-1.42,QUAY=-34*PI/180,N=ten==='ngat'?n:26;   // lảo đảo rồi lăn ra, nảy nhẹ
+    for(let i=0;i<N;i++){const t=(i+1)/N,u=Math.min(1,t/.55),l=t<.55?G*u*u*u:G*(1-.10*Math.abs(Math.sin((t-.55)/.45*2*PI))*(1-(t-.55)/.45));d.nTo=t>.3?NET_NGAT:NET_CHOANG;d.to=NGAT;for(let q=0;q<4;q++){d.chop=99;d.update(1.0/N/4);}
+      if(ten==='ngat')ds.push(chamDat(chupNghieng(l,0,QUAY*Math.min(1,l/G)-1e-6)));}
+    if(ten==='nam')for(let i=0;i<n;i++){ds.push(chamDat(chupNghieng(G,0,QUAY)));for(let q=0;q<8;q++){d.chop=99;d.update(1/60);}}
+    return ds;}
 };
 window.taTranh=(ds,cot)=>{const c=document.createElement('canvas');c.width=W*cot;c.height=H*Math.ceil(ds.length/cot);const g=c.getContext('2d');ds.forEach((x,i)=>g.putImageData(x,(i%cot)*W,Math.floor(i/cot)*H));return c.toDataURL('image/png');};
 window.san=true;
