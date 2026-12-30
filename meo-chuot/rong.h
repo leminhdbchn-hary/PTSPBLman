@@ -7,11 +7,11 @@
 
 enum Chieu { LA, TUYET, SAO };                                    // thứ bay quanh lúc bé tung chiêu
 struct Be { const wchar_t *name; int id; bool meo; Chieu chieu; };  // tài nguyên trong app.rc: id * 100 + động tác
-static const std::vector<Be> BES = {{L"Rồng Lá Non", 9, false, LA}, {L"Rồng trắng Tuyết", 6, false, TUYET}, {L"Mèo đen", 100, true, SAO}};
+static const std::vector<Be> BES = {{L"Rồng Lá Non", 9, false, LA}, {L"Rồng trắng Tuyết", 6, false, TUYET}, {L"Mèo đen", 100, true, SAO}};    // mèo vẽ trực tiếp (meo.h), không có tài nguyên
 
 enum Clip { DUNG, NGOI, NGU, NGOI_XUONG, NGU_XUONG, DAP, CHOANG, NGAT, NAM, LAN, DI, BAY, CLIPS };      // thứ tự như trong quay/goi.py
 const int GOC = 37, COT = 25;                                     // đi và bay: mỗi nhịp có 37 góc, 0 (chính diện) tới 180 độ (quay lưng)
-const int CLIP_N[CLIPS] = {12, 22, 12, 16, 20, 26, 24, 26, 10, 32, 16 * GOC, 16 * GOC};   // LAN: chỉ mèo có
+const int CLIP_N[CLIPS] = {12, 22, 12, 16, 20, 26, 24, 26, 10, 32, 16 * GOC, 16 * GOC};   // LAN: chỉ mèo có, vẽ trong meo.h
 const int KW = 270, KH = 192; const float KOX = 135, KOY = 172;   // khung gốc và điểm giữa bàn chân
 const float KS = .625f;                                           // đơn vị vẽ trên mỗi điểm ảnh gốc
 const float CAO = 24;                                             // bay cao chừng này
@@ -118,7 +118,7 @@ public:
             if (c == NGU) f = lac(luc * 5, CLIP_N[NGU]);
         }
         if (c != cu) { mo = 1; doiClip = true; }
-        if (c == DI || c == BAY) themGoc(c, c == DI ? nhip : vo, yaw); else if (c == LAN) them(LAN, int(f + .5f) % CLIP_N[LAN], lat, 1); else themNhip(c, f, lat, 1);
+        if (c == DI || c == BAY) themGoc(c, c == DI ? nhip : vo, yaw); else themNhip(c, f, lat, 1);
     }
     bool dangDoi() const { return luong || dien >= 0 || mo > 0 || cao > .01f || c == DI || c == BAY || c == NGOI_XUONG || c == NGU_XUONG; }
     bool ngu() const { return c == NGU; }

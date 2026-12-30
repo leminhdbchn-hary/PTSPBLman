@@ -23,6 +23,8 @@ Trên Linux: cài `g++-mingw-w64-x86-64` rồi chạy `./build.sh`, được fil
 
 `main.cpp` xử lý chuột, chuyển động và khay hệ thống; `rong.h` nạp và phát khung hình, vẽ các chiêu; `draw.h` vẽ quả bóng.
 
-`khung/` là các khung hình đã quay sẵn. Mèo tự dựng trong `quay/meo.js`; mô hình 3D của rồng không nằm trong kho này. `quay/het.sh` là công cụ quay lại hoặc quay thêm bé.
+`meo.h` là mèo đen: bộ xương 3D được tính và vẽ trực tiếp từng khung hình.
+
+`khung/` là các khung hình rồng đã quay sẵn; mô hình 3D của rồng không nằm trong kho này. `quay/het.sh` là công cụ quay lại hoặc quay thêm bé.
 
 `webp/` là phần giải nén của thư viện libwebp (giấy phép BSD, xem `webp/COPYING`).

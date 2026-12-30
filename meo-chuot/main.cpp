@@ -4,7 +4,7 @@
 #define NOMINMAX
 #include <algorithm>
 #include <string>
-#include "rong.h"
+#include "meo.h"
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <dwmapi.h>
@@ -118,6 +118,7 @@ static void toggleAuto() {
 // ---- Chuyển động ----
 static CatState cat;
 static Rong3D rong;
+static MeoBong meoBong;
 static BaoLa bao;
 static float hien = 1;                              // độ hiện của bé, 0: biến mất hẳn
 static float catX, catY, velX, velY, swayV, scale_, ballAngle, turn, rollSpeed;
@@ -221,7 +222,7 @@ static void tick() {
             // Bé xoay người theo hướng chuột đi: xuống thì nhìn thẳng, lên thì quay lưng, ngang thì hơi nghiêng cho thấy mặt
             else if (cat.hit < 0 && mv > 90) {
                 float a = gocMv, g = fabsf(a); g = g < 90 ? g * 65 / 90 : 65 + (g - 90) * 115 / 90; a = copysignf(g, a);
-                if (fabsf(gocLech(a - yawTo)) > 4) yawTo = roundf(a / 5) * 5;
+                if (meo) yawTo = a; else if (fabsf(gocLech(a - yawTo)) > 4) yawTo = roundf(a / 5) * 5;
             } else if (cat.hit >= 0 || now_ - tMove > .25) yawTo = yaw < 0 ? -45 : 45;               // đứng yên: quay mặt ra cho dễ thương
             float lech = gocLech(yaw - yawTo); spring(lech, yawV, 0, cat.hit >= 0 ? 30 : 13, dt); yaw = gocLech(yawTo + lech); dat = yaw;
         }
@@ -230,8 +231,9 @@ static void tick() {
         faceLeft = yaw < 0; cat.face = dir = faceLeft ? -1 : 1; faceV = turn = 0;
         if (say > BAO) { denX = (catX - m.x) / sc; denY = (catY - m.y) / sc; velX = velY = 0; }       // choáng rồi thì nằm tại chỗ, không đuổi nữa
     }
-    spring(catX, velX, m.x + denX * sc, 18, dt);
-    spring(catY, velY, m.y + denY * sc, 18, dt);
+    const float bam = meo && say <= BAO ? 13 : 18;                 // mèo đuổi có đà hơn
+    spring(catX, velX, m.x + denX * sc, bam, dt);
+    spring(catY, velY, m.y + denY * sc, bam, dt);
     float speed = hypotf(velX, velY) / sc, along = velX / sc * dir;
     float want = speed < 14 ? 0 : std::min(1.f, .3f + speed / 380);
     cat.run += (want - cat.run) * ease(want > cat.run ? 14 : 8, dt);
@@ -272,7 +274,7 @@ static void tick() {
         if (tit) { rong.bay = true; tNhanh = now_; } else if (datDat || now_ - tNhanh > .22) rong.bay = false; else if (speed > (meo ? 480 : 620) && say == TINH) rong.bay = true;
         spring(rong.cao, rong.caoV, rong.bay && !meo ? 1 + .07f * sinf(cat.t * 6) : 0, datDat ? 20 : rong.bay ? 9 : 8, dt);
         rong.dien = say == CHAO ? CHOANG : say == NGA || say == DAY ? NGAT : say == NAM_IM ? NAM : cat.roll ? LAN : -1;
-        rong.dienF = say == TINH ? (cat.roll / 360 - floorf(cat.roll / 360)) * CLIP_N[LAN] : say == CHAO ? fmodf(ts / 1.1f, 1) * CLIP_N[CHOANG] : say == NGA ? (ts - MOC[1]) * CLIP_N[NGAT] : say == DAY ? (1 - (ts - MOC[3]) / .7f) * CLIP_N[NGAT] * .62f
+        rong.dienF = say == CHAO ? fmodf(ts / 1.1f, 1) * CLIP_N[CHOANG] : say == NGA ? (ts - MOC[1]) * CLIP_N[NGAT] : say == DAY ? (1 - (ts - MOC[3]) / .7f) * CLIP_N[NGAT] * .62f
                    : CLIP_N[NAM] * (.5f - .5f * cosf((ts - MOC[2]) * 2.6f));
         // lá cuốn quanh bé, bung ra một phát trước khi rơi xuống
         static int bungRoi; if (say != BAO) bungRoi = 0;
@@ -283,30 +285,30 @@ static void tick() {
         const float nga = say == NGA ? smooth((ts - MOC[1]) / .55f) : say == NAM_IM ? 1 : say == DAY ? 1 - smooth((ts - MOC[3]) / .5f) : 0;
         bao.saoX = dir * (26 + 12 * nga); bao.saoY = meo ? -88 + 8 * nga : -104 + 4 * nga;
         bao.buoc(dt, chieu);
-        rong.buoc(cat, dt, yaw, speed);
+        if (meo) meoBong.buoc(cat, dt, yaw, yawV, speed, rong.dien, rong.dien == LAN ? cat.roll : rong.dienF, say == BAO); else rong.buoc(cat, dt, yaw, speed);
     }
     float hienCu = hien; hien = hidden ? std::max(0.f, hien - dt / .22f) : std::min(1.f, hien + dt / .22f);
-    bool calm = !rong.dangDoi() && !bao.co() && hien == hienCu && (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
+    bool calm = !(meo ? meoBong.dangDoi() : rong.dangDoi()) && !bao.co() && hien == hienCu && (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
     if (redraw || now_ - tDraw >= (!calm ? .006 : p == SLEEP ? .05 : .03)) {
         tDraw = now_;
         float fx, fy, ix, iy; BYTE alpha = BYTE(255 * smooth(hien));
         // phần lẻ của toạ độ được vẽ vào hình, nên chạy chậm cũng không khựng từng điểm ảnh
         static BYTE alphaCu = 255; bool xoa = !alpha && alphaCu; alphaCu = alpha;
         if (!alpha) { if (xoa) catS.show(catWnd, int(catX), int(catY), 0); }
-        else if (rong.chuanBi(inst, BES[be].id, sc)) {
-            const float rs = rong.s(); const bool fx_ = bao.co(); const float ow = fx_ ? FX_OX : RONG_OX, oh = fx_ ? FX_OY : RONG_OY;
+        else if (meo || rong.chuanBi(inst, BES[be].id, sc)) {
+            const float rs = meo ? sc : rong.s(); const bool fx_ = bao.co(); const float ow = fx_ ? FX_OX : RONG_OX, oh = fx_ ? FX_OY : RONG_OY;
             catS.size(int((fx_ ? FX_W : RONG_W) * rs + 2), int((fx_ ? FX_H : RONG_H) * rs + 2));
-            const int gx = int(ow * rs), gy = int(oh * rs); ix = roundf(catX) - gx; iy = roundf(catY) - gy;
-            std::fill(catS.px, catS.px + size_t(catS.w) * catS.h, 0); rong.veBong(catS.px, catS.w, catS.h, gx + (fx_ && rong.dien >= NGAT ? int((bao.saoX - (cat.face < 0 ? -26 : 26)) * 1.2f * rs) : 0), gy);
+            const int gx = int(ow * rs), gy = int(oh * rs); ix = (meo ? floorf(catX) : roundf(catX)) - gx; iy = (meo ? floorf(catY) : roundf(catY)) - gy;
+            std::fill(catS.px, catS.px + size_t(catS.w) * catS.h, 0); if (!meo) rong.veBong(catS.px, catS.w, catS.h, gx + (fx_ && rong.dien >= NGAT ? int((bao.saoX - (cat.face < 0 ? -26 : 26)) * 1.2f * rs) : 0), gy);
             auto them = [&](auto f) {
                 Bitmap b(catS.w, catS.h, catS.w * 4, PixelFormat32bppPARGB, (BYTE *)catS.px); Graphics g(&b); quality(g);
                 g.TranslateTransform(gx, gy); g.ScaleTransform(rs, rs); f(g); g.Flush(FlushIntentionSync);
             };
             if (fx_ && bao.kieu == TUYET) bao.veSanTuyet(rs);
             if (fx_) them([](Graphics &g) { bao.ve(g, false); });
-            rong.ve(catS.px, catS.w, catS.h, gx, gy);
+            if (meo) meoBong.ve(catS.px, catS.w, catS.h, gx + catX - floorf(catX), gy + catY - floorf(catY), rs); else rong.ve(catS.px, catS.w, catS.h, gx, gy);
             if (fx_) them([](Graphics &g) { bao.ve(g, true); });
-            if (rong.ngu()) them([](Graphics &g) { g.ScaleTransform(cat.face < 0 ? -1 : 1, 1); g.TranslateTransform(ZZ_X, ZZ_Y); snore(g, cat.t); });
+            if (meo ? meoBong.ngu_() : rong.ngu()) them([](Graphics &g) { g.ScaleTransform(cat.face < 0 ? -1 : 1, 1); g.TranslateTransform(ZZ_X, ZZ_Y); snore(g, cat.t); });
             catS.show(catWnd, int(ix), int(iy), alpha);
         }
         static float ballSeen = -1; static POINT ballAt;
