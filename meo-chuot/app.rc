@@ -1,2 +1,5 @@
 1 ICON "meo.ico"
 1 24 "app.manifest"
+// Rồng: mã n là màu, 1000 + n là độ trong suốt
+9 RCDATA "rong/9.jpg"
+1009 RCDATA "rong/9.png"

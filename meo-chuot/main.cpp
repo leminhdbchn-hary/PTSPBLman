@@ -1,16 +1,17 @@
-// Mèo Chuột: chú mèo đuổi theo quả bóng nằm ngay chỗ con trỏ, trên toàn màn hình Windows.
+// Mèo Chuột: chú mèo hoặc bé rồng đuổi theo quả bóng nằm ngay chỗ con trỏ, trên toàn màn hình Windows.
 // Không cài hook bàn phím/chuột, không dùng mạng.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <algorithm>
-#include "draw.h"
+#include <string>
+#include "rong.h"
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <dwmapi.h>
 
 static const wchar_t *APP = L"Mèo Chuột", *KEY = L"Software\\MeoChuot",
                      *RUNKEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-enum { WM_TRAY = WM_APP + 1, ID_COAT = 100, ID_SIZE = 200, ID_PAUSE = 300, ID_ARROW, ID_AUTO, ID_EXIT };
+enum { WM_TRAY = WM_APP + 1, ID_COAT = 100, ID_RONG = 150, ID_SIZE = 200, ID_PAUSE = 300, ID_ARROW, ID_AUTO, ID_HIDE, ID_EXIT };
 static const float SIZES[3] = {0.6f, 0.85f, 1.2f};
 static const wchar_t *SIZE_NAMES[3] = {L"Nhỏ", L"Vừa", L"To"};
 
@@ -19,7 +20,8 @@ static HWND catWnd, ballWnd;
 static UINT taskbarCreated;
 static HICON trayIcon;
 static DWORD coat = 0, sizeIdx = 1, keepArrow = 0;
-static bool paused = false;
+static int be = 0;                                  // bé rồng đang chọn trong BES, -1: mèo
+static bool paused = false, hidden = false;         // hidden: bé trốn, chỉ còn quả bóng
 
 // ---- Cửa sổ trong suốt ----
 struct Surface {
@@ -54,8 +56,8 @@ struct Surface {
             px[y * w + x] = avg(rb & 0xFFFF) | avg(ag & 0xFFFF) << 8 | avg(rb >> 16) << 16 | avg(ag >> 16) << 24;
         }
     }
-    void show(HWND wnd, int x, int y) {
-        POINT p = {x, y}, z = {0, 0}; SIZE s = {w, h}; BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    void show(HWND wnd, int x, int y, BYTE alpha = 255) {
+        POINT p = {x, y}, z = {0, 0}; SIZE s = {w, h}; BLENDFUNCTION bf = {AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
         UpdateLayeredWindow(wnd, 0, &p, &s, dc, &z, 0, &bf, ULW_ALPHA);
     }
 };
@@ -115,6 +117,8 @@ static void toggleAuto() {
 
 // ---- Chuyển động ----
 static CatState cat;
+static Rong3D rong;
+static float hien = 1;                              // độ hiện của bé, 0: biến mất hẳn
 static float catX, catY, velX, velY, swayV, scale_, ballAngle, turn, rollSpeed;
 static bool faceLeft, wasDown, dragging, ready, pendingHit;
 static POINT last, press;
@@ -137,6 +141,17 @@ static void spring(float &x, float &v, float target, float w, float dt) {
 }
 static float ease(float rate, float dt) { return 1 - expf(-rate * dt); }
 static float clampf(float v, float a) { return std::max(-a, std::min(a, v)); }
+
+// Nháy chuột phải 3 lần liên tiếp: bé trốn đi, chỉ còn quả bóng. Nháy 3 lần nữa: bé hiện lại
+static bool phaiGiu; static double phaiLuc = -10;   // cú nháy phải đang giữ đã được đếm chưa
+static void nhayPhai() {
+    static double t[2] = {-10, -10}; static POINT at[2];
+    double n = phaiLuc = clockNow(); phaiGiu = true;
+    double kip = GetDoubleClickTime() / 1000.; POINT p; GetCursorPos(&p);
+    auto gan = [&](POINT a) { return std::max(abs(a.x - p.x), abs(a.y - p.y)) < 24; };
+    if (n - t[1] < kip && t[1] - t[0] < kip && gan(at[0]) && gan(at[1])) { hidden = !hidden; t[0] = t[1] = -10; return; }
+    t[0] = t[1]; at[0] = at[1]; t[1] = n; at[1] = p;
+}
 
 static void tick() {
     if (paused) return;
@@ -161,6 +176,9 @@ static void tick() {
 
     // Bấm: đập bóng. Giữ và kéo: thôi đập, chạy theo bóng
     bool down = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000;
+    static bool phaiCu; bool phai = GetAsyncKeyState(VK_RBUTTON) & 0x8000;
+    if (phai && !phaiCu && !phaiGiu) nhayPhai();
+    phaiCu = phai;
     if ((down && !wasDown) || pendingHit) {
         if (now_ - tHit > .12) { tHit = now_; tImpact = now_ + HIT_LEN * .48f; }
         press = m; dragging = false; tActive = now_; tWheel = -10;
@@ -208,14 +226,31 @@ static void tick() {
     for (int i = 0; i < 4; i++) cat.w[i] += ((i == p) - cat.w[i]) * k;
 
     // Chạy nhảy: tối đa ~70 hình/giây. Đã ngồi yên: 30, ngủ: 20, cho đỡ tốn máy
-    bool calm = (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
+    static int beCu = -2; if (be != beCu) { beCu = be; redraw = true; }
+    if (be >= 0) rong.buoc(cat, dt);
+    float hienCu = hien; hien = hidden ? std::max(0.f, hien - dt / .22f) : std::min(1.f, hien + dt / .22f);
+    bool calm = !(be >= 0 && rong.dangDoi()) && hien == hienCu && (cat.w[SLEEP] > .995f || cat.w[SIT] > .995f) && !moved && fabsf(cat.face - dir) < .01f;
     if (redraw || now_ - tDraw >= (!calm ? .0125 : p == SLEEP ? .05 : .03)) {
         tDraw = now_;
-        catS.size(int(CAT_W * sc + 2), int(CAT_H * sc + 2));
-        float fx = catX - CAT_OX * sc, fy = catY - CAT_OY * sc, ix = floorf(fx), iy = floorf(fy);
+        float fx, fy, ix, iy; BYTE alpha = BYTE(255 * smooth(hien));
         // phần lẻ của toạ độ được vẽ vào hình, nên chạy chậm cũng không khựng từng điểm ảnh
-        catS.paint([&](Graphics &g, int n) { g.TranslateTransform((fx - ix) * n, (fy - iy) * n); drawCat(g, cat, sc * n); });
-        catS.show(catWnd, int(ix), int(iy));
+        static BYTE alphaCu = 255; bool xoa = !alpha && alphaCu; alphaCu = alpha;
+        if (!alpha) { if (xoa) catS.show(catWnd, int(catX), int(catY), 0); }
+        else if (be >= 0 && rong.chuanBi(inst, BES[be].id, sc)) {
+            catS.size(int(RONG_W * sc + 2), int(RONG_H * sc + 2));
+            fx = catX - RONG_OX * sc; fy = catY - RONG_OY * sc; ix = floorf(fx); iy = floorf(fy);
+            rong.ve(catS.px, catS.w, catS.h, catX - ix, catY - iy, cat.face < 0);
+            if (rong.ngu()) {
+                Bitmap b(catS.w, catS.h, catS.w * 4, PixelFormat32bppPARGB, (BYTE *)catS.px); Graphics g(&b); quality(g);
+                g.TranslateTransform(catX - ix, catY - iy); g.ScaleTransform(sc * (cat.face < 0 ? -1 : 1), sc); g.TranslateTransform(ZZ_X, ZZ_Y); snore(g, cat.t);
+            }
+            catS.show(catWnd, int(ix), int(iy), alpha);
+        } else {
+            catS.size(int(CAT_W * sc + 2), int(CAT_H * sc + 2));
+            fx = catX - CAT_OX * sc; fy = catY - CAT_OY * sc; ix = floorf(fx); iy = floorf(fy);
+            catS.paint([&](Graphics &g, int n) { g.TranslateTransform((fx - ix) * n, (fy - iy) * n); drawCat(g, cat, sc * n); });
+            catS.show(catWnd, int(ix), int(iy), alpha);
+        }
         static float ballSeen = -1; static POINT ballAt;
         // bóng: bẹp, nảy hai nhịp rồi rung nhẹ
         float u = float(now_ - tImpact), sq = 0, hop = 0;
@@ -245,6 +280,8 @@ static void onRaw(HRAWINPUT hr) {
         tWheel = tActive = clockNow(); tHit = tImpact = -10;
         rollSpeed = up ? -720 : 720;       // cuộn lên thì lăn ngược lại
     }
+    if (f & RI_MOUSE_RIGHT_BUTTON_DOWN && !paused && (!phaiGiu || clockNow() - phaiLuc > .045)) nhayPhai();
+    if (f & RI_MOUSE_RIGHT_BUTTON_UP) { if (!phaiGiu && !paused) nhayPhai(); phaiGiu = false; }   // có khi chỉ nhận được lúc nhả
     if (f & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_DOWN)) pendingHit = !wasDown;  // cú bấm quá nhanh
 }
 
@@ -255,7 +292,7 @@ static void tray(DWORD msg) {
     lstrcpynW(n.szTip, paused ? L"Mèo Chuột (đang nghỉ)" : L"Mèo Chuột", 128);
     if (msg == NIM_ADD) {
         n.uFlags |= NIF_INFO; n.dwInfoFlags = NIIF_USER; lstrcpynW(n.szInfoTitle, APP, 64);
-        lstrcpynW(n.szInfo, L"Mèo đã ra chơi! Bấm chuột phải vào biểu tượng này để đổi màu, đổi cỡ hoặc thoát.", 256);
+        lstrcpynW(n.szInfo, L"Bé đã ra chơi! Bấm chuột phải vào biểu tượng này để đổi bé, đổi cỡ hoặc thoát.", 256);
     }
     Shell_NotifyIconW(msg, &n);
 }
@@ -266,13 +303,16 @@ static void setPaused(bool p) {
 }
 static void menu() {
     HMENU m = CreatePopupMenu(), a = CreatePopupMenu(), b = CreatePopupMenu();
-    for (size_t i = 0; i < coats().size(); i++) AppendMenuW(a, i == coat ? MF_CHECKED : 0, ID_COAT + i, coats()[i].name);
+    for (size_t i = 0; i < BES.size(); i++) AppendMenuW(a, (int)i == be ? MF_CHECKED : 0, ID_RONG + i, BES[i].name);
+    AppendMenuW(a, MF_SEPARATOR, 0, 0);
+    for (size_t i = 0; i < coats().size(); i++) AppendMenuW(a, be < 0 && i == coat ? MF_CHECKED : 0, ID_COAT + i, (std::wstring(L"Mèo: ") + coats()[i].name).c_str());
     for (int i = 0; i < 3; i++) AppendMenuW(b, i == (int)sizeIdx ? MF_CHECKED : 0, ID_SIZE + i, SIZE_NAMES[i]);
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)a, L"Màu lông"); AppendMenuW(m, MF_POPUP, (UINT_PTR)b, L"Kích cỡ");
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)a, L"Chọn bé"); AppendMenuW(m, MF_POPUP, (UINT_PTR)b, L"Kích cỡ");
     AppendMenuW(m, MF_SEPARATOR, 0, 0);
     AppendMenuW(m, keepArrow ? MF_CHECKED : 0, ID_ARROW, L"Giữ mũi tên chuột gốc");
     AppendMenuW(m, autoStart() ? MF_CHECKED : 0, ID_AUTO, L"Tự chạy khi mở máy");
-    AppendMenuW(m, paused ? MF_CHECKED : 0, ID_PAUSE, L"Cho mèo nghỉ\tCtrl+Alt+M");
+    AppendMenuW(m, hidden ? MF_CHECKED : 0, ID_HIDE, L"Ẩn bé, chỉ để bóng\tNháy chuột phải 3 lần");
+    AppendMenuW(m, paused ? MF_CHECKED : 0, ID_PAUSE, L"Tạm nghỉ\tCtrl+Alt+M");
     AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, ID_EXIT, L"Thoát");
     POINT p; GetCursorPos(&p); SetForegroundWindow(catWnd);
     SetTimer(catWnd, 1, 10, 0);                        // menu có vòng lặp riêng, timer giữ cho mèo vẫn cử động
@@ -294,9 +334,11 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_COMMAND: {
         UINT id = LOWORD(wp);
-        if (id >= ID_COAT && id < ID_COAT + coats().size()) setReg(L"Look", coat = id - ID_COAT);
+        if (id >= ID_COAT && id < ID_COAT + coats().size()) { be = -1; setReg(L"Be", coat = id - ID_COAT); }
+        else if (id >= ID_RONG && id < ID_RONG + BES.size()) { be = id - ID_RONG; setReg(L"Be", 1000 + BES[be].id); }
         else if (id >= ID_SIZE && id < ID_SIZE + 3) { setReg(L"Size", sizeIdx = id - ID_SIZE); ready = false; }
         else if (id == ID_ARROW) { setReg(L"KeepArrow", keepArrow = !keepArrow); applyCursors(); }
+        else if (id == ID_HIDE) hidden = !hidden;
         else if (id == ID_AUTO) toggleAuto();
         else if (id == ID_PAUSE) setPaused(!paused);
         else if (id == ID_EXIT) DestroyWindow(catWnd);
@@ -320,7 +362,10 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
         return 0;
     }
     GdiplusStartupInput gi; ULONG_PTR tok; if (GdiplusStartup(&tok, &gi, 0) != Ok) return 1;
-    coat = getReg(L"Look", 0, (DWORD)coats().size() - 1); sizeIdx = getReg(L"Size", 1, 2); keepArrow = getReg(L"KeepArrow", 0, 1);
+    DWORD chon = getReg(L"Be", 1000, 9999);             // từ 1000 là rồng, dưới là màu mèo
+    for (size_t i = 0; i < BES.size(); i++) if (chon == 1000u + BES[i].id) be = (int)i;
+    if (chon < coats().size()) { be = -1; coat = chon; }
+    sizeIdx = getReg(L"Size", 1, 2); keepArrow = getReg(L"KeepArrow", 0, 1);
     trayIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
 
     WNDCLASSW wc = {}; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"MeoChuot"; RegisterClassW(&wc);
