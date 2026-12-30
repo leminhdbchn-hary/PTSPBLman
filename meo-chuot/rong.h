@@ -104,9 +104,9 @@ public:
     // yaw: hướng mặt (độ), 0 nhìn thẳng, 90 sang phải, 180 quay lưng; toc: tốc độ của bé
     void buoc(const CatState &m, float dt, float yaw, float toc) {
         luc += dt; mo = std::max(0.f, mo - dt / (c == DI || c == BAY ? .06f : .16f));   // đang xoay thì hoà thật nhanh, kẻo thành bóng đôi
-        vNhip += (toc - vNhip) * (1 - expf(-6 * dt));           // nhịp chân, nhịp cánh đổi từ từ
-        nhip += dt * std::min(1.7f, .9f + vNhip / 480); nhip -= floorf(nhip);
-        vo += dt * std::min(2.0f, 1.45f + vNhip / 1800); vo -= floorf(vo);
+        vNhip += (toc - vNhip) * (1 - expf(-9 * dt));           // nhịp chân, nhịp cánh đổi từ từ
+        nhip += dt * std::min(3.f, 1.2f + vNhip / 290); nhip -= floorf(nhip);
+        vo += dt * std::min(3.4f, 2.2f + vNhip / 1500); vo -= floorf(vo);
         const Clip cu = c; auto doi = [&](Clip k) { c = k; luc = 0; };
         auto lac = [](float t, int n) { float m = fmodf(t, 2.f * (n - 1)); return m < n - 1 ? m : 2 * (n - 1) - m; };   // xuôi rồi ngược
         const bool lat = yaw < 0; nl = 0;

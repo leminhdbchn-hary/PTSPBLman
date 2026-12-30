@@ -96,10 +96,10 @@ public:
         t += dt; auto theo = [&](float &x, float den, float nhanh) { x += (den - x) * (1 - expf(-nhanh * dt)); };
         yawR = yaw * PI / 180; trai = yaw < 0 ? -1.f : 1.f;
         const float v = xoayTit ? 330 : dien >= 0 ? 0 : toc;
-        theo(di, smooth((v - 6) / 60), 16); theo(phi, smooth((v - 130) / 190), 5);
+        theo(di, smooth((v - 6) / 60), 16); theo(phi, smooth((v - 100) / 140), 9);
         // nhịp chân khớp với quãng đường đi được, nên bàn chân không trượt trên mặt đất
-        theo(vNhip, v, 6);                                         // nhịp đổi từ từ, không lúc nhanh lúc chậm theo từng cú rê chuột
-        const float nhipDi = std::max(.8f, std::min(2.1f, vNhip / 40)), nhipPhi = std::max(1.6f, std::min(2.4f, 1.4f + vNhip / 800));
+        theo(vNhip, v, 9);                                         // nhịp đổi từ từ, không lúc nhanh lúc chậm theo từng cú rê chuột
+        const float nhipDi = std::max(.8f, std::min(3.3f, vNhip / 33)), nhipPhi = std::max(2.2f, std::min(4.3f, 1.5f + vNhip / 300));
         pha += dt * mix(nhipDi, nhipPhi, phi); pha -= floorf(pha);
         const bool d = dien < 0; float den[SO] = {float(d && m.pose == SIT), float(d && m.pose == SLEEP), float(d && m.hit >= 0), float(dien == CHOANG), float(dien == NGAT || dien == NAM), float(dien == LAN)};
         static const float NHANH[SO] = {8, 3.2f, 26, 9, 12, 15}; yen = di < .004f; for (int i = 0; i < SO; i++) { theo(w[i], den[i], den[i] > 0 ? NHANH[i] : m.pose == STAND || i > 1 ? 14 : 4); yen = yen && fabsf(w[i] - den[i]) < .01f && (den[i] == 0 || i < 2); }
