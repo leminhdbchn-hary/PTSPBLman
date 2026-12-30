@@ -1,5 +1,6 @@
 1 ICON "meo.ico"
 1 24 "app.manifest"
+#ifndef CHI_MEO
 // mã bé * 100 + thứ tự động tác (enum Clip)
 900 RCDATA "khung/9-dung.khung"
 901 RCDATA "khung/9-ngoi.khung"
@@ -23,3 +24,4 @@
 608 RCDATA "khung/6-nam.khung"
 610 RCDATA "khung/6-di.khung"
 611 RCDATA "khung/6-bay.khung"
+#endif

@@ -7,7 +7,11 @@
 
 enum Chieu { LA, TUYET, SAO };                                    // thứ bay quanh lúc bé tung chiêu
 struct Be { const wchar_t *name; int id; bool meo; Chieu chieu; };  // tài nguyên trong app.rc: id * 100 + động tác
-static const std::vector<Be> BES = {{L"Rồng Lá Non", 9, false, LA}, {L"Rồng trắng Tuyết", 6, false, TUYET}, {L"Mèo đen", 100, true, SAO}};    // mèo vẽ trực tiếp (meo.h), không có tài nguyên
+static const std::vector<Be> BES = {
+#ifndef CHI_MEO                                                   // bản chỉ có mèo: ./build.sh <file> meo
+    {L"Rồng Lá Non", 9, false, LA}, {L"Rồng trắng Tuyết", 6, false, TUYET},
+#endif
+    {L"Mèo đen", 100, true, SAO}};    // mèo vẽ trực tiếp (meo.h), không có tài nguyên
 
 enum Clip { DUNG, NGOI, NGU, NGOI_XUONG, NGU_XUONG, DAP, CHOANG, NGAT, NAM, LAN, DI, BAY, CLIPS };      // thứ tự như trong quay/goi.py
 const int GOC = 37, COT = 25;                                     // đi và bay: mỗi nhịp có 37 góc, 0 (chính diện) tới 180 độ (quay lưng)

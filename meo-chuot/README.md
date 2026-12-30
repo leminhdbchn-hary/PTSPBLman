@@ -19,7 +19,7 @@
 - Không dùng mạng. Cài đặt lưu ở `HKEY_CURRENT_USER\Software\MeoChuot`.
 
 ## Biên dịch
-Trên Linux: cài `g++-mingw-w64-x86-64` rồi chạy `./build.sh`, được file `MeoChuot.exe`.
+Trên Linux: cài `g++-mingw-w64-x86-64` rồi chạy `./build.sh`, được file `MeoChuot.exe`. Bản chỉ có mèo đen: `./build.sh MeoDen.exe meo`.
 
 `main.cpp` xử lý chuột, chuyển động và khay hệ thống; `rong.h` nạp và phát khung hình, vẽ các chiêu; `draw.h` vẽ quả bóng.
 

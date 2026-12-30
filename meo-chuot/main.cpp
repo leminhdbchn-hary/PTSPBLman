@@ -120,7 +120,7 @@ static void tray(DWORD msg) {
     lstrcpynW(n.szTip, paused ? L"Mèo Chuột (đang nghỉ)" : L"Mèo Chuột", 128);
     if (msg == NIM_ADD) {
         n.uFlags |= NIF_INFO; n.dwInfoFlags = NIIF_USER; lstrcpynW(n.szInfoTitle, APP, 64);
-        lstrcpynW(n.szInfo, L"Bé đã ra chơi! Bấm chuột phải vào biểu tượng này để đổi bé, đổi cỡ. Tắt hẳn: Ctrl+Alt+Q.", 256);
+        lstrcpynW(n.szInfo, BES.size() > 1 ? L"Bé đã ra chơi! Bấm chuột phải vào biểu tượng này để đổi bé, đổi cỡ. Tắt hẳn: Ctrl+Alt+Q." : L"Mèo đã ra chơi! Bấm chuột phải vào biểu tượng này để đổi cỡ. Tắt hẳn: Ctrl+Alt+Q.", 256);
     }
     Shell_NotifyIconW(msg, &n);
 }
@@ -133,7 +133,7 @@ static void menu() {
     HMENU m = CreatePopupMenu(), a = CreatePopupMenu(), b = CreatePopupMenu();
     for (size_t i = 0; i < BES.size(); i++) AppendMenuW(a, (int)i == be ? MF_CHECKED : 0, ID_RONG + i, BES[i].name);
     for (int i = 0; i < 3; i++) AppendMenuW(b, i == (int)sizeIdx ? MF_CHECKED : 0, ID_SIZE + i, SIZE_NAMES[i]);
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)a, L"Chọn bé"); AppendMenuW(m, MF_POPUP, (UINT_PTR)b, L"Kích cỡ");
+    if (BES.size() > 1) AppendMenuW(m, MF_POPUP, (UINT_PTR)a, L"Chọn bé"); else DestroyMenu(a); AppendMenuW(m, MF_POPUP, (UINT_PTR)b, L"Kích cỡ");
     AppendMenuW(m, MF_SEPARATOR, 0, 0);
     AppendMenuW(m, keepArrow ? MF_CHECKED : 0, ID_ARROW, L"Giữ mũi tên chuột gốc");
     AppendMenuW(m, autoStart() ? MF_CHECKED : 0, ID_AUTO, L"Tự chạy khi mở máy");
