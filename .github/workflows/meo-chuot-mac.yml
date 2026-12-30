@@ -8,15 +8,18 @@ permissions:
 concurrency: {group: meo-chuot-mac, cancel-in-progress: true}
 jobs:
   dung:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: {may: [macos-15, macos-15-intel, macos-14]}
+    runs-on: ${{ matrix.may }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - run: mkdir ra && ./meo-chuot/mac/build.sh ra && file ra/MeoChuot.app/Contents/MacOS/MeoChuot && ditto -c -k --keepParent ra/MeoChuot.app MeoChuot-Mac.zip
       - uses: actions/upload-artifact@v4
-        with: {name: MeoChuot-Mac, path: MeoChuot-Mac.zip, retention-days: 7}
+        with: {name: "MeoChuot-Mac-${{ matrix.may }}", path: MeoChuot-Mac.zip, retention-days: 7}
       - run: ./meo-chuot/mac/thu.sh "$PWD/ra/MeoChuot.app" "$PWD/anh"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: anh, path: anh, retention-days: 7}
+        with: {name: "anh-${{ matrix.may }}", path: anh, retention-days: 7}
