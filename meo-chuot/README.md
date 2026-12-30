@@ -1,6 +1,6 @@
 # Mèo Chuột
 
-Ứng dụng nhỏ cho Windows 10/11 (64-bit): con trỏ chuột thành một quả bóng, kèm một bé 3D đuổi theo (rồng Lá Non, rồng trắng Tuyết, mèo đen) trên toàn màn hình.
+Ứng dụng nhỏ cho Windows 10/11 (64-bit) và macOS 11 trở lên (chip Apple và Intel): con trỏ chuột thành một quả bóng, kèm một bé 3D đuổi theo (rồng Lá Non, rồng trắng Tuyết, mèo đen) trên toàn màn hình.
 
 | Bạn làm | Bé làm |
 | --- | --- |
@@ -18,10 +18,19 @@
 - **Ctrl+Alt+M**: tạm nghỉ / chạy lại.
 - Không dùng mạng. Cài đặt lưu ở `HKEY_CURRENT_USER\Software\MeoChuot`.
 
+## Trên macOS
+- Kéo `MeoChuot.app` vào thư mục Ứng dụng rồi mở. App chưa có chữ ký của Apple nên lần đầu bị chặn: vào **Cài đặt hệ thống > Quyền riêng tư & Bảo mật**, kéo xuống, bấm **Vẫn mở** (Open Anyway).
+- Đổi bé, đổi cỡ, tự chạy (macOS 13 trở lên): bấm biểu tượng mèo trên thanh menu.
+- **Control+Option+Q**: tắt hẳn. **Control+Option+M**: tạm nghỉ / chạy lại.
+- Mũi tên chuột gốc vẫn hiện, vì macOS không cho app thay con trỏ của cả hệ thống.
+- App không xin quyền nào, không đọc bàn phím, không dùng mạng.
+
 ## Biên dịch
 Trên Linux: cài `g++-mingw-w64-x86-64` rồi chạy `./build.sh`, được file `MeoChuot.exe`. Bản chỉ có mèo đen: `./build.sh MeoDen.exe meo`.
 
-`main.cpp` xử lý chuột, chuyển động và khay hệ thống; `rong.h` nạp và phát khung hình, vẽ các chiêu; `draw.h` vẽ quả bóng.
+Trên máy Mac: `mac/build.sh <thư mục ra>`; `mac/thu.sh` chạy thử và chụp màn hình. GitHub Actions tự làm cả hai mỗi khi mã trên nhánh thay đổi.
+
+`dong.h` là chuyển động dùng chung; `main.cpp` là phần Windows (chuột, con trỏ, khay hệ thống); `mac/app.mm` và `mac/loi.cpp` là phần macOS, `mac/nen/` vẽ lại các hàm GDI+ bằng CoreGraphics; `rong.h` nạp và phát khung hình, vẽ các chiêu; `draw.h` vẽ quả bóng.
 
 `meo.h` là mèo đen: bộ xương 3D được tính và vẽ trực tiếp từng khung hình.
 
