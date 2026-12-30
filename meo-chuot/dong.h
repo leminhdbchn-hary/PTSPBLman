@@ -106,16 +106,20 @@ static void tick() {
                 float a = gocMv, g = fabsf(a); g = g < 90 ? g * 65 / 90 : 65 + (g - 90) * 115 / 90; a = copysignf(g, a);
                 if (meo) yawTo = a; else if (fabsf(gocLech(a - yawTo)) > 4) yawTo = roundf(a / 5) * 5;
             } else if (cat.hit >= 0 || now_ - tMove > .25) yawTo = yaw < 0 ? -45 : 45;               // đứng yên: quay mặt ra cho dễ thương
-            float lech = gocLech(yaw - yawTo); spring(lech, yawV, 0, cat.hit >= 0 ? 30 : 13, dt); yaw = gocLech(yawTo + lech); dat = yaw;
+            float lech = gocLech(yaw - yawTo); spring(lech, yawV, 0, cat.hit >= 0 ? 30 : 7, dt); yaw = gocLech(yawTo + lech); dat = yaw;
         }
         float si = sinf(dat * PI / 180), co = cosf(dat * PI / 180);                                 // lúc xoay tít thì giữ nguyên chỗ đứng
         denX = -BALL_X * clampf(si / .7071f, 1); denY += co > .7071f ? -14 * (co - .7071f) / .2929f : co < 0 ? 42 * co * co : 0;
         faceLeft = yaw < 0; cat.face = dir = faceLeft ? -1 : 1; faceV = turn = 0;
         if (say > BAO) { denX = (catX - m.x) / sc; denY = (catY - m.y) / sc; velX = velY = 0; }       // choáng rồi thì nằm tại chỗ, không đuổi nữa
     }
-    const float bam = meo && say <= BAO ? 13 : 18;                 // mèo đuổi có đà hơn
-    spring(catX, velX, m.x + denX * sc, bam, dt);
-    spring(catY, velY, m.y + denY * sc, bam, dt);
+    // Đuổi thong thả: khởi động từ từ, có đà, và có tốc độ tối đa (khoảng XA * 3 mỗi giây) nên hất chuột mạnh bé cũng không lao vụt đi
+    {
+        const float XA = 280 * sc, toiX = m.x + denX * sc, toiY = m.y + denY * sc; static float emX, emY;
+        if (say > BAO || redraw) { emX = toiX; emY = toiY; } else { emX += (toiX - emX) * ease(12, dt); emY += (toiY - emY) * ease(12, dt); }
+        const float gx = emX - catX, gy = emY - catY, k = std::min(1.f, XA / std::max(1.f, hypotf(gx, gy)));
+        spring(catX, velX, catX + gx * k, 6.2f, dt); spring(catY, velY, catY + gy * k, 6.2f, dt);
+    }
     float speed = hypotf(velX, velY) / sc, along = velX / sc * dir;
     float want = speed < 14 ? 0 : std::min(1.f, .3f + speed / 380);
     cat.run += (want - cat.run) * ease(want > cat.run ? 14 : 8, dt);
@@ -151,9 +155,9 @@ static void tick() {
     static int beCu = -2; if (be != beCu) { beCu = be; redraw = true; bao.la.clear(); bao.kieu = BES[be].chieu; }
     {
         // chậm thì đi, nhanh thì bay (mèo thì phi); chậm lại một lúc thì đáp xuống
-        static double tNhanh; if (speed > 260) tNhanh = now_;
+        static double tNhanh; if (speed > 140) tNhanh = now_;
         bool datDat = dragging || cat.hit >= 0 || say > BAO, tit = !meo && (say == BAO || now_ - tWheel < .3);
-        if (tit) { rong.bay = true; tNhanh = now_; } else if (datDat || now_ - tNhanh > .22) rong.bay = false; else if (speed > (meo ? 480 : 620) && say == TINH) rong.bay = true;
+        if (tit) { rong.bay = true; tNhanh = now_; } else if (datDat || now_ - tNhanh > .22) rong.bay = false; else if (speed > (meo ? 480 : 330) && say == TINH) rong.bay = true;
         spring(rong.cao, rong.caoV, rong.bay && !meo ? 1 + .07f * sinf(cat.t * 6) : 0, datDat ? 20 : rong.bay ? 9 : 8, dt);
         rong.dien = say == CHAO ? CHOANG : say == NGA || say == DAY ? NGAT : say == NAM_IM ? NAM : cat.roll ? LAN : -1;
         rong.dienF = say == CHAO ? fmodf(ts / 1.1f, 1) * CLIP_N[CHOANG] : say == NGA ? (ts - MOC[1]) * CLIP_N[NGAT] : say == DAY ? (1 - (ts - MOC[3]) / .7f) * CLIP_N[NGAT] * .62f

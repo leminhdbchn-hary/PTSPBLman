@@ -74,7 +74,7 @@ class Rong3D {
     struct Lop { int k; bool lat; float w; };                     // khung, lật gương, tỉ lệ góp vào hình
     std::unique_ptr<Kho> kho; Kho *moi = 0; HANDLE luong = 0;
     std::vector<WORD> t, truoc; bool coTruoc = false;
-    Clip c = DUNG; float f = 0, luc = 0, nhip = 0, vo = 0, mo = 0; bool doiClip = false; Lop lop[2]; int nl = 0;
+    Clip c = DUNG; float f = 0, luc = 0, nhip = 0, vo = 0, mo = 0, vNhip = 0; bool doiClip = false; Lop lop[2]; int nl = 0;
     static DWORD WINAPI chay(void *p) { ((Rong3D *)p)->moi->dung(); return 0; }
 
     void them(Clip q, int i, bool lat, float w) { if (w > .015f && nl < 2) lop[nl++] = {(q << 16) | i, lat, w}; }
@@ -82,9 +82,11 @@ class Rong3D {
         int N = CLIP_N[q]; f = std::max(0.f, std::min(N - 1.f, f));
         int i = std::min(int(f), N - 1); float t = f - i; them(q, i, lat, w * (1 - t)); them(q, std::min(i + 1, N - 1), lat, w * t);
     }
-    void themGoc(Clip q, float pha, float yaw) {                   // lúc di chuyển: chỉ lấy đúng một khung gần nhất cho sắc nét
+    void themGoc(Clip q, float pha, float yaw) {                   // lúc di chuyển
         bool lat = yaw < 0; const int P = CLIP_N[q] / GOC; if (lat && q == DI) pha += .5f;           // soi gương thì chân trái thành chân phải
-        them(q, int((pha - floorf(pha)) * P) % P * GOC + int(std::min(180.f, fabsf(yaw)) / 180 * (GOC - 1) + .5f), lat, 1);
+        // hai khung kề nhau trong nhịp được nối mềm trong chốc lát, phần lớn thời gian vẫn là đúng một khung cho nét
+        const float f = (pha - floorf(pha)) * P, u = smooth((f - floorf(f) - .25f) / .5f); const int i = int(f) % P, g = int(std::min(180.f, fabsf(yaw)) / 180 * (GOC - 1) + .5f);
+        them(q, i * GOC + g, lat, 1 - u); them(q, (i + 1) % P * GOC + g, lat, u);
     }
 public:
     float cao = 0, caoV = 0; bool bay = false; int dien = -1; float dienF = 0;   // dien: động tác diễn riêng (choáng, ngất)
@@ -102,8 +104,9 @@ public:
     // yaw: hướng mặt (độ), 0 nhìn thẳng, 90 sang phải, 180 quay lưng; toc: tốc độ của bé
     void buoc(const CatState &m, float dt, float yaw, float toc) {
         luc += dt; mo = std::max(0.f, mo - dt / (c == DI || c == BAY ? .06f : .16f));   // đang xoay thì hoà thật nhanh, kẻo thành bóng đôi
-        nhip += dt * std::min(3.4f, 1.3f + toc / 260); nhip -= floorf(nhip);
-        vo += dt * std::min(3.8f, 2.4f + toc / 1500); vo -= floorf(vo);
+        vNhip += (toc - vNhip) * (1 - expf(-6 * dt));           // nhịp chân, nhịp cánh đổi từ từ
+        nhip += dt * std::min(1.7f, .9f + vNhip / 480); nhip -= floorf(nhip);
+        vo += dt * std::min(2.0f, 1.45f + vNhip / 1800); vo -= floorf(vo);
         const Clip cu = c; auto doi = [&](Clip k) { c = k; luc = 0; };
         auto lac = [](float t, int n) { float m = fmodf(t, 2.f * (n - 1)); return m < n - 1 ? m : 2 * (n - 1) - m; };   // xuôi rồi ngược
         const bool lat = yaw < 0; nl = 0;

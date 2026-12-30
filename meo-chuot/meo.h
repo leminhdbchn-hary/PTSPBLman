@@ -30,7 +30,7 @@ inline Dang tron(const Dang &a, const Dang &b, float t) { Dang r; const float *p
 class MeoBong {
     static constexpr float DV = 23.5f, NGHIENG = .27f, Y0 = .14f, DAI_CHAN = .56f, THUA = 1.45f;             // Y0: tâm bàn chân cách đất
     enum { NGOI_, NGU_, DAP_, CHOANG_, NGA_, CUON_, SO };
-    float w[SO] = {}, di = 0, phi = 0, pha = 0, t = 0, chop = 2, yawR = 0, vR = 0, dapT = 0, ngang = 0, vNgang = 0, mat[2] = {}, nen_ = 0, vNen = 0, tocCu = 0;
+    float w[SO] = {}, di = 0, phi = 0, pha = 0, t = 0, chop = 2, yawR = 0, vR = 0, dapT = 0, ngang = 0, vNgang = 0, mat[2] = {}, nen_ = 0, vNen = 0, tocCu = 0, vNhip = 0;
     float lanGoc = 0, ngaGoc = 0, trai = 1; bool yen = false;
 
     static Dang dung() { return {{0, 1.08f, -.70f}, {0, 1.12f, .42f}, {0, 1.74f, .98f}, {0, .02f, 0}, {{.23f, Y0, .50f}, {-.23f, Y0, .50f}, {.26f, Y0, -.76f}, {-.26f, Y0, -.76f}}, .02f, .95f, .14f, 0, 0, 0, 1}; }
@@ -96,9 +96,10 @@ public:
         t += dt; auto theo = [&](float &x, float den, float nhanh) { x += (den - x) * (1 - expf(-nhanh * dt)); };
         yawR = yaw * PI / 180; trai = yaw < 0 ? -1.f : 1.f;
         const float v = xoayTit ? 330 : dien >= 0 ? 0 : toc;
-        theo(di, smooth((v - 6) / 60), 16); theo(phi, smooth((v - 95) / 130), v > 95 ? 13 : 9);
+        theo(di, smooth((v - 6) / 60), 16); theo(phi, smooth((v - 130) / 190), 5);
         // nhịp chân khớp với quãng đường đi được, nên bàn chân không trượt trên mặt đất
-        const float nhipDi = std::max(.8f, std::min(3.6f, v / 32)), nhipPhi = std::max(2.3f, std::min(4.9f, 1.5f + v / 260));
+        theo(vNhip, v, 6);                                         // nhịp đổi từ từ, không lúc nhanh lúc chậm theo từng cú rê chuột
+        const float nhipDi = std::max(.8f, std::min(2.1f, vNhip / 40)), nhipPhi = std::max(1.6f, std::min(2.4f, 1.4f + vNhip / 800));
         pha += dt * mix(nhipDi, nhipPhi, phi); pha -= floorf(pha);
         const bool d = dien < 0; float den[SO] = {float(d && m.pose == SIT), float(d && m.pose == SLEEP), float(d && m.hit >= 0), float(dien == CHOANG), float(dien == NGAT || dien == NAM), float(dien == LAN)};
         static const float NHANH[SO] = {8, 3.2f, 26, 9, 12, 15}; yen = di < .004f; for (int i = 0; i < SO; i++) { theo(w[i], den[i], den[i] > 0 ? NHANH[i] : m.pose == STAND || i > 1 ? 14 : 4); yen = yen && fabsf(w[i] - den[i]) < .01f && (den[i] == 0 || i < 2); }
