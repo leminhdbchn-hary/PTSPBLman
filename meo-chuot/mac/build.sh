@@ -6,7 +6,7 @@ out="${1:-.}/MeoChuot.app"; tmp="$(mktemp -d)"
 rm -rf "$out"; mkdir -p "$out/Contents/MacOS" "$out/Contents/Resources/khung" "$tmp/meo.iconset"
 for a in arm64 x86_64; do (
   mkdir "$tmp/$a"; co="-arch $a -mmacosx-version-min=11.0 -O2"
-  for f in ../webp/src/*/*.c; do clang $co -I../webp -c "$f" -o "$tmp/$a/$(echo "$f" | tr / _).o"; done
+  for f in ../webp/src/*/*.c; do clang $co -I../webp -c "$f" -o "$tmp/$a/webp$(echo "$f" | tr / _).o"; done
   clang++ $co -std=c++17 -Wall -Inen -c loi.cpp -o "$tmp/$a/loi.o"
   clang++ $co -std=c++17 -Wall -fobjc-arc -c app.mm -o "$tmp/$a/app.o"
   clang++ $co "$tmp/$a"/*.o -o "$tmp/MeoChuot-$a" -framework Cocoa -framework Carbon -framework QuartzCore -framework ServiceManagement
