@@ -5,6 +5,7 @@ on:
     paths: ["meo-chuot/**", ".github/workflows/meo-chuot-mac.yml"]
 permissions:
   contents: read
+concurrency: {group: meo-chuot-mac, cancel-in-progress: true}
 jobs:
   dung:
     runs-on: macos-15

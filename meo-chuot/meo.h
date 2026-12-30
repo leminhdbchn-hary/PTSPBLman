@@ -94,7 +94,7 @@ public:
     // yaw: hướng mặt (độ); toc: tốc độ; dien/dienF: cảnh riêng như bên rồng (LAN: dienF là góc lăn theo độ)
     void buoc(const CatState &m, float dt, float yaw, float yawV, float toc, int dien, float dienF, bool xoayTit) {
         t += dt; auto theo = [&](float &x, float den, float nhanh) { x += (den - x) * (1 - expf(-nhanh * dt)); };
-        yawR = yaw * PI / 180; if (dien < 0 || dien == LAN) trai = yaw < 0 ? -1.f : 1.f;
+        yawR = yaw * PI / 180; trai = yaw < 0 ? -1.f : 1.f;
         const float v = xoayTit ? 330 : dien >= 0 ? 0 : toc;
         theo(di, smooth((v - 6) / 60), 16); theo(phi, smooth((v - 95) / 130), v > 95 ? 13 : 9);
         // nhịp chân khớp với quãng đường đi được, nên bàn chân không trượt trên mặt đất
