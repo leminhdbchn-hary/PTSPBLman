@@ -292,7 +292,7 @@ static void tray(DWORD msg) {
     lstrcpynW(n.szTip, paused ? L"Mèo Chuột (đang nghỉ)" : L"Mèo Chuột", 128);
     if (msg == NIM_ADD) {
         n.uFlags |= NIF_INFO; n.dwInfoFlags = NIIF_USER; lstrcpynW(n.szInfoTitle, APP, 64);
-        lstrcpynW(n.szInfo, L"Bé đã ra chơi! Bấm chuột phải vào biểu tượng này để đổi bé, đổi cỡ hoặc thoát.", 256);
+        lstrcpynW(n.szInfo, L"Bé đã ra chơi! Bấm chuột phải vào biểu tượng này để đổi bé, đổi cỡ. Tắt hẳn: Ctrl+Alt+Q.", 256);
     }
     Shell_NotifyIconW(msg, &n);
 }
@@ -313,7 +313,7 @@ static void menu() {
     AppendMenuW(m, autoStart() ? MF_CHECKED : 0, ID_AUTO, L"Tự chạy khi mở máy");
     AppendMenuW(m, hidden ? MF_CHECKED : 0, ID_HIDE, L"Ẩn bé, chỉ để bóng\tNháy chuột phải 3 lần");
     AppendMenuW(m, paused ? MF_CHECKED : 0, ID_PAUSE, L"Tạm nghỉ\tCtrl+Alt+M");
-    AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, ID_EXIT, L"Thoát");
+    AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, ID_EXIT, L"Thoát\tCtrl+Alt+Q");
     POINT p; GetCursorPos(&p); SetForegroundWindow(catWnd);
     SetTimer(catWnd, 1, 10, 0);                        // menu có vòng lặp riêng, timer giữ cho mèo vẫn cử động
     TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, catWnd, 0); PostMessageW(catWnd, WM_NULL, 0, 0); KillTimer(catWnd, 1);
@@ -324,7 +324,7 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_TIMER: tick(); return 0;
     case WM_INPUT: onRaw((HRAWINPUT)lp); break;
-    case WM_HOTKEY: setPaused(!paused); return 0;
+    case WM_HOTKEY: if (wp == 2) DestroyWindow(catWnd); else setPaused(!paused); return 0;
     case WM_SETTINGCHANGE: case WM_DISPLAYCHANGE:      // Windows vừa nạp lại con trỏ
         if (w == catWnd && !paused && !keepArrow) applyCursors();
         break;
@@ -357,9 +357,15 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
         restoreCursors(); return 0;
     }
     HANDLE mtx = CreateMutexW(0, TRUE, L"MeoChuot.Running");
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        MessageBoxW(0, L"Mèo đang chạy rồi. Tìm biểu tượng mèo ở góc phải thanh tác vụ (có thể nằm trong mũi tên ^).", APP, MB_ICONINFORMATION);
-        return 0;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {      // bản cũ đang chạy: bảo nó thoát êm rồi chạy thay
+        bool xong = false;
+        for (int i = 0; i < 50 && !xong; i++) {
+            if (HWND cu = FindWindowW(L"MeoChuot", APP)) PostMessageW(cu, WM_CLOSE, 0, 0);
+            CloseHandle(mtx); Sleep(100);
+            mtx = CreateMutexW(0, TRUE, L"MeoChuot.Running"); xong = GetLastError() != ERROR_ALREADY_EXISTS;
+        }
+        if (!xong) { MessageBoxW(0, L"Bản cũ chưa tắt được. Mở Task Manager (Ctrl+Shift+Esc), tắt MeoChuot rồi mở lại.", APP, MB_ICONINFORMATION); return 0; }
+        Sleep(400);                                    // chờ tiến trình canh của bản cũ trả con trỏ xong
     }
     GdiplusStartupInput gi; ULONG_PTR tok; if (GdiplusStartup(&tok, &gi, 0) != Ok) return 1;
     DWORD chon = getReg(L"Be", 1000, 9999);             // từ 1000 là rồng, dưới là màu mèo
@@ -376,6 +382,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
     taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     RAWINPUTDEVICE rd = {1, 2, RIDEV_INPUTSINK, catWnd}; RegisterRawInputDevices(&rd, 1, sizeof rd);
     RegisterHotKey(catWnd, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'M');
+    RegisterHotKey(catWnd, 2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'Q');
     startGuard(); applyCursors(); tray(NIM_ADD);
     tPrev = clockNow(); tick();
     ShowWindow(catWnd, SW_SHOWNOACTIVATE); ShowWindow(ballWnd, SW_SHOWNOACTIVATE);

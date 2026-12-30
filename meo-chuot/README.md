@@ -13,6 +13,7 @@
 
 - Chấm nhỏ giữa quả bóng là đúng điểm bấm. Chấm vàng nghĩa là đang ở trên liên kết.
 - Bấm chuột phải vào biểu tượng mèo ở khay hệ thống để đổi bé (rồng Lá Non, 7 kiểu mèo), kích cỡ, giữ mũi tên gốc, tự chạy khi mở máy hoặc thoát.
+- **Ctrl+Alt+Q**: tắt hẳn. Mở bản mới khi bản cũ còn chạy thì bản cũ tự tắt.
 - **Ctrl+Alt+M**: tạm nghỉ / chạy lại.
 - Không dùng mạng. Cài đặt lưu ở `HKEY_CURRENT_USER\Software\MeoChuot`.
 
