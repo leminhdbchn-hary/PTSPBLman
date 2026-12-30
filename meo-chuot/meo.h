@@ -28,7 +28,7 @@ const int DANG_N = sizeof(Dang) / sizeof(float);
 inline Dang tron(const Dang &a, const Dang &b, float t) { Dang r; const float *p = (const float *)&a, *q = (const float *)&b; float *o = (float *)&r; for (int i = 0; i < DANG_N; i++) o[i] = mix(p[i], q[i], t); return r; }
 
 class MeoBong {
-    static constexpr float DV = 23.5f, NGHIENG = .27f, Y0 = .14f, DAI_CHAN = .56f;             // Y0: tâm bàn chân cách đất
+    static constexpr float DV = 23.5f, NGHIENG = .27f, Y0 = .14f, DAI_CHAN = .56f, THUA = 1.45f;             // Y0: tâm bàn chân cách đất
     enum { NGOI_, NGU_, DAP_, CHOANG_, NGA_, CUON_, SO };
     float w[SO] = {}, di = 0, phi = 0, pha = 0, t = 0, chop = 2, yawR = 0, vR = 0, dapT = 0, ngang = 0, vNgang = 0, mat[2] = {}, nen_ = 0, vNen = 0, tocCu = 0;
     float lanGoc = 0, ngaGoc = 0, trai = 1; bool yen = false;
@@ -187,15 +187,21 @@ public:
           for (int y = std::max(0, int(oy - ry)); y < std::min(H, int(oy + ry + 1)); y++) for (int x = std::max(0, int(ox - rx)); x < std::min(W, int(ox + rx + 1)); x++) { float a = (x + .5f - ox) / rx, b = (y + .5f - oy) / ry, k = a * a + b * b; if (k >= 1) continue; DWORD sh = DWORD(255 * dam * (1 - k) * (1 - k * .4f)); px[y * W + x] = sh << 24 | (sh * 24 / 255) << 16 | (sh * 18 / 255) << 8 | sh * 40 / 255; } }
 
         // ---- tô: xét theo ô 8x8, chỉ tính kỹ chỗ có mép ----
-        const float vien = 2.5f * s; const int O = 8;
+        const float vien = 2.5f * s; const int O = 8; const bool thua = s >= THUA;
         auto de = [](DWORD &o, float r, float g_, float b, float a) { DWORD A = DWORD(a * 256 + .5f), con = 256 - A; auto k = [&](int sh, float c) { return ((o >> sh & 255) * con + DWORD(c) * A) >> 8; }; o = std::min<DWORD>(255, ((o >> 24) * con + 255 * A) >> 8) << 24 | k(16, r) << 16 | k(8, g_) << 8 | k(0, b); };
         for (int by = 0; by < H; by += O) for (int bx = 0; bx < W; bx += O) {
             float dd; const float dg = hinh(bx + O / 2.f, by + O / 2.f, dd); if (dg > vien + O * .75f) continue;
             const bool dac = dg < -O * .75f;
+            float lk[5][5], ld[5][5]; if (thua) for (int j = 0; j < 5; j++) for (int i = 0; i < 5; i++) lk[j][i] = hinh(bx + i * 2 + .5f, by + j * 2 + .5f, ld[j][i]);
+            auto xem = [&](int x, int y, float &d_) {              // hình to: tính cách một điểm rồi nội suy, nhanh gấp đôi mà mắt không phân biệt được
+                if (!thua) return hinh(x + .5f, y + .5f, d_);
+                const int i = (x - bx) >> 1, j = (y - by) >> 1; const float u = (x - bx & 1) * .5f, v = (y - by & 1) * .5f; auto nn = [&](const float (*q)[5]) { return mix(mix(q[j][i], q[j][i + (u > 0)], u), mix(q[j + (v > 0)][i], q[j + (v > 0)][i + (u > 0)], u), v); };
+                d_ = nn(ld); return nn(lk);
+            };
             for (int y = by; y < std::min(H, by + O); y++) for (int x = bx; x < std::min(W, bx + O); x++) {
-                const float X = x + .5f, Y = y + .5f; float dau_ = 0; const float k = dac ? -9 : hinh(X, Y, dau_); if (k > vien + .5f) continue;
+                const float X = x + .5f, Y = y + .5f; float dau_ = 0; const float k = dac ? -9 : xem(x, y, dau_); if (k > vien + .5f) continue;
                 DWORD &o = px[y * W + x]; if (k > -.5f) de(o, 255, 252, 246, phu(k - vien)); const float a = phu(k); if (a <= 0) continue;
-                de(o, 14, 13, 18, a); if (dac) hinh(X, Y, dau_);
+                de(o, 14, 13, 18, a); if (dac) xem(x, y, dau_);
                 if (nVet) { float v = 1e6f; for (int i = 0; i < nVet; i++) v = std::min(v, cach(vet[i], X, Y)); v = phu(v) * a * mucVet; if (v > 0) de(o, 92, 88, 108, v); }
                 if (dau_ < .5f) mat_(o, X, Y, a, de);
             }

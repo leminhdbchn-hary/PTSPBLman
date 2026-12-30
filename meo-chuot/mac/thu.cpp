@@ -1,4 +1,4 @@
-// Giả lập chuột và phím để thử app trên máy dựng: di X,Y,giây | vong giây | bam | keo X,Y,giây | cuon N | phai3 | phim mã | cho giây
+// Giả lập chuột và phím để thử app trên máy dựng: di X,Y,giây | vong giây | bam | keo X,Y,giây | cuon N | phai3 | phim mã (kèm Control+Option) | go mã | cho giây
 #include <ApplicationServices/ApplicationServices.h>
 #include <cmath>
 #include <cstdio>
@@ -16,6 +16,7 @@ int main(int c, char **v) {
         else if (!strcmp(l, "bam")) { gui(kCGEventLeftMouseDown); usleep(50000); gui(kCGEventLeftMouseUp); }
         else if (!strcmp(l, "cuon")) { int n = atoi(v[++i]); for (int k = 0; k < abs(n); k++) { CGEventRef e = CGEventCreateScrollWheelEvent(0, kCGScrollEventUnitLine, 1, n > 0 ? 3 : -3); CGEventPost(kCGHIDEventTap, e); CFRelease(e); usleep(100000); } }
         else if (!strcmp(l, "phai3")) for (int k = 0; k < 3; k++) { gui(kCGEventRightMouseDown, kCGMouseButtonRight); usleep(40000); gui(kCGEventRightMouseUp, kCGMouseButtonRight); usleep(90000); }
+        else if (!strcmp(l, "go")) { int m = atoi(v[++i]); for (int d = 1; d >= 0; d--) { CGEventRef e = CGEventCreateKeyboardEvent(0, m, d); CGEventSetFlags(e, (CGEventFlags)0); CGEventPost(kCGHIDEventTap, e); CFRelease(e); usleep(60000); } }
         else if (!strcmp(l, "phim")) { int m = atoi(v[++i]); for (int d = 1; d >= 0; d--) { CGEventRef e = CGEventCreateKeyboardEvent(0, m, d); CGEventSetFlags(e, kCGEventFlagMaskControl | kCGEventFlagMaskAlternate); CGEventPost(kCGHIDEventTap, e); CFRelease(e); usleep(50000); } }
         else if (!strcmp(l, "cho")) usleep(atof(v[++i]) * 1e6);
     }
